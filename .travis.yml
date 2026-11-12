@@ -10,6 +10,12 @@ matrix:
       env: JOB=coverage
     - python: 3.14
       env: JOB=rest
+      before_install:
+        - # Travis does not provide Python 3.15 yet:
+        - pip install uv
+        - uv venv --seed --python 3.15 ~/venv315
+        - source ~/venv315/bin/activate
+        - python --version
 
 install:
   - pip install --upgrade pip virtualenv

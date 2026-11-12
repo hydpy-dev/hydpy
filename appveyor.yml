@@ -7,22 +7,22 @@ environment:
   TokenPyPI:
     secure: kkjz662y19aSdDHa+tqlBJ8fu3Rvamt13Mhvhm/If3qW7QzNkmrvz4RjJ9mbk5OewxMY5VhGmD51ykbqAGlMPeCZpMx3kpeOoWGE1H4buEAZKg7eyQBafaFF2EfvI5PJLUyDDyeRXNlzoh2yqTMs73s619Yl2/oDUV0IXPgqAPvmW6TGc6bgWoy2R3leSJDH2fjhTiphQ6M0JlItmq9dsJIIgoJcNt/82i/WbzAcuB6HJIrLUSSZQpNUpZZHjlFeu3UDxwvOHl9IDRljqzm/Ag==
   matrix:
-    - PYTHON: "C:\\Python311-x64"
+    - PYTHON: "C:\\Python312-x64"
       make_exe: false
       python_mode: false
       cython_mode: true
       threads: 0
-    - PYTHON: "C:\\Python312-x64"
+    - PYTHON: "C:\\Python313-x64"
       make_exe: false
       python_mode: true
       cython_mode: false
       threads: 4
-    - PYTHON: "C:\\Python313-x64"
+    - PYTHON: "C:\\Python314-x64"
       make_exe: false
       python_mode: false
       cython_mode: true
       threads: 4
-    - PYTHON: "C:\\Python314-x64"
+    - PYTHON: "C:\\Python315-x64"
       make_exe: true
       python_mode: false
       cython_mode: false
@@ -30,6 +30,18 @@ environment:
 
 install:
   - choco install nsis
+  - ps: |
+      # AppVeyor does not provide Python 3.15 yet:
+      if (-not (Test-Path "$env:PYTHON\python.exe")) {
+        if ($env:PYTHON -ne "C:\Python315-x64") { throw "$env:PYTHON is missing" }
+        $version = "3.15.3"
+        $exe = "$env:TEMP\python-$version-amd64.exe"
+        $url = "https://www.python.org/ftp/python/$version/python-$version-amd64.exe"
+        (New-Object Net.WebClient).DownloadFile($url, $exe)
+        $options = "/quiet InstallAllUsers=1 TargetDir=$env:PYTHON Include_launcher=0 Include_test=0"
+        $process = Start-Process $exe -Wait -PassThru -ArgumentList $options
+        if ($process.ExitCode -ne 0) { throw "Installing Python failed: $($process.ExitCode)" }
+      }
   - set PATH=%PYTHON%;%PYTHON%\Scripts;%PATH%
   - python -m pip install --upgrade pip
   - python -m pip install -r requirements.txt

@@ -64,6 +64,8 @@ packages =
 files = extra_python_sources\lib > $INSTDIR
     extra_python_sources\libs > $INSTDIR\Python
     extra_python_sources\include > $INSTDIR\Python
-	extra_python_sources\tcl86t.dll > $INSTDIR\pkgs
-	extra_python_sources\tk86t.dll > $INSTDIR\pkgs
+	extra_python_sources\tcl90.dll > $INSTDIR\pkgs
+	extra_python_sources\tcl9tk90.dll > $INSTDIR\pkgs
+	extra_python_sources\libtommath.dll > $INSTDIR\pkgs
+	extra_python_sources\zlib1.dll > $INSTDIR\pkgs
 

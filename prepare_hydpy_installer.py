@@ -42,9 +42,10 @@ extra = "extra_python_sources"
 cwd = os.path.abspath(os.getcwd())
 shutil.rmtree(extra, ignore_errors=True)
 os.makedirs(extra)
+dllnames = ("tcl90.dll", "tcl9tk90.dll", "libtommath.dll", "zlib1.dll")
 for dirpath in sys.path:
     if os.path.isdir(dirpath) and (os.path.abspath(dirpath) != cwd):
-        for filename in ("tcl86t.dll", "tk86t.dll"):
+        for filename in dllnames:
             if os.path.exists(sourcefilepath := os.path.join(dirpath, filename)):
                 targetfilepath = os.path.join(cwd, extra, filename)
                 print(f"copy {sourcefilepath} to {targetfilepath}")
@@ -56,3 +57,6 @@ for dirpath in sys.path:
                 )
                 print(f"copy {sourcedirpath} to {targetdirpath}")
                 shutil.copytree(sourcedirpath, targetdirpath)
+for filename in dllnames:
+    if not os.path.exists(os.path.join(cwd, extra, filename)):
+        raise RuntimeError(f"Did not find the Tcl/Tk library `{filename}`.")

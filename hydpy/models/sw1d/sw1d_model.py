@@ -199,7 +199,7 @@ class Calc_MaxTimeStep_V1(modeltools.Method):
 
     Basic equation :cite:p:`ref-Bates2010`:
       :math:`MaxTimeStep = TimeStepFactor \cdot
-      \frac{1000 \cdot LengthMin}{GravitationalAcceleration \cdot WaterDepth}`
+      \frac{1000 \cdot LengthMin}{\sqrt{GravitationalAcceleration \cdot WaterDepth}}`
 
     Examples:
 

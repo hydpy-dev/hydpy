@@ -50,7 +50,17 @@ class CrossSectionModel_V1(modeltools.SubmodelInterface, abc.ABC):
 
 class CrossSectionModel_V2(modeltools.SubmodelInterface, abc.ABC):
     """Interface for calculating discharge-related properties at a channel
-    cross-section."""
+    cross-section.
+
+    Some submodels distinguish between those parts of a cross-section that are
+    actively involved in water routing and those that only provide storage volume.
+    Method |CrossSectionModel_V2.use_wettedarea| expects the wetted area of the total
+    cross-section (relevant for storing water), while methods
+    |CrossSectionModel_V2.get_wettedarea| and
+    |CrossSectionModel_V2.get_wettedperimeter| return the wetted area and the wetted
+    perimeter of only those parts involved in water routing (relevant, for example,
+    for calculating friction losses).  For submodels without this distinction, both
+    interpretations coincide."""
 
     typeid: ClassVar[Literal[2]] = 2
     """Type identifier for |CrossSectionModel_V2| submodels."""
@@ -69,7 +79,8 @@ class CrossSectionModel_V2(modeltools.SubmodelInterface, abc.ABC):
 
     @modeltools.abstractmodelmethod
     def use_wettedarea(self, wettedarea: float, /) -> None:
-        """Set the wetted area in m² and use it to calculate all other properties."""
+        """Set the wetted area of the total cross-section in m² and use it to
+        calculate all other properties."""
 
     @modeltools.abstractmodelmethod
     def get_waterdepth(self) -> float:
@@ -81,11 +92,13 @@ class CrossSectionModel_V2(modeltools.SubmodelInterface, abc.ABC):
 
     @modeltools.abstractmodelmethod
     def get_wettedarea(self) -> float:
-        """Get the wetted area in m²."""
+        """Get the wetted area of the cross-section's parts involved in water routing
+        in m²."""
 
     @modeltools.abstractmodelmethod
     def get_wettedperimeter(self) -> float:
-        """Get the wetted perimeter in m."""
+        """Get the wetted perimeter of the cross-section's parts involved in water
+        routing in m."""
 
 
 class RoutingModelBase(modeltools.SubmodelInterface, abc.ABC):

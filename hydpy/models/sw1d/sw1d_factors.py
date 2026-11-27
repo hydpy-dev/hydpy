@@ -97,14 +97,16 @@ class WaterVolumeDownstream(sequencetools.FactorSequence):
 
 
 class WettedArea(sequencetools.FactorSequence):
-    """The channel wetted area [m²]."""
+    """The wetted area of those parts of the channel cross-section involved in water
+    routing [m²]."""
 
     NDIM: Final[Literal[0]] = 0
     SPAN = (0.0, None)
 
 
 class WettedPerimeter(sequencetools.FactorSequence):
-    """The channel wetted perimeter [m]."""
+    """The wetted perimeter of those parts of the channel cross-section involved in
+    water routing [m]."""
 
     NDIM: Final[Literal[0]] = 0
     SPAN = (0.0, None)

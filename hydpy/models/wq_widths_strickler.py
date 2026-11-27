@@ -3,6 +3,8 @@
 |wq_widths_strickler| is a stateless submodel that requires information on the current
 water level or depth from its main model (usually a routing model).  It returns the
 corresponding discharge and related properties, such as the kinematic wave celerity.
+Also, please see the documentation on the related application model |wq_widths|, which
+relies on the same geometry definition but does not include discharge calculations.
 
 |wq_widths_strickler| is very similar to |wq_trapeze_strickler| but more flexible and
 thus a little more complicated.  The first difference is that it relies on defining
@@ -11,12 +13,13 @@ the transitions between all neighbouring sectors.  The documentation on method
 |WidthsModel.plot| of the base class |WidthsModel| visualises this based on some
 trapeze-based profiles.
 
-The second difference is that only |wq_widths_strickler| distinguishes between those
-parts of a cross-section that are actively involved in water routing and those that are
-not but still play a role due to providing storage volume.  This feature can help to
-model retention effects of goyles or structured overbanks.  It is also visualised in
-the documentation on method |WidthsModel.plot| and some of the following integration
-tests show how it modifies 1-dimensional floodwave routing.
+The second difference is that, in contrast to |wq_trapeze_strickler|,
+|wq_widths_strickler| distinguishes between those parts of a cross-section that are
+actively involved in water routing and those that are not but still play a role due to
+providing storage volume.  This feature can help to model retention effects of groynes
+or structured overbanks.  It is also visualised in the documentation on method
+|WidthsModel.plot| and some of the following integration tests show how it modifies
+1-dimensional floodwave routing.
 
 
 Integration tests

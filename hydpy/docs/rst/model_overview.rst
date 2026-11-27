@@ -4,8 +4,8 @@
 Model overview
 ==============
 
-This section briefly introduces in HydPy's model collection, separating it into the
-available :ref:`main models <main_models>` and :ref:`submodels <submodels>`. Beginners
+This section briefly introduces HydPy's model collection, separating it into the
+available :ref:`main models <main_models>` and :ref:`submodels <submodels>`.  Beginners
 should first become familiar with the main models, which offer various ways of
 targeting general processes or process groups (click :ref:`here <main_model>` for more
 details).  Submodels, in contrast, are a means of configuring specific subprocesses or
@@ -17,7 +17,7 @@ their purpose and briefly outline exemplary :ref:`application models
 reference guide's :ref:`model_families` section.
 
 When planning the first more complex HydPy projects, we advise looking at the submodel
-graph which attempts to list all sensible main and submodel combinations:
+graph, which attempts to list all sensible main and submodel combinations:
 
 .. submodel_graph::
 
@@ -26,8 +26,8 @@ graph which attempts to list all sensible main and submodel combinations:
 Main models
 ___________
 
-In HydPy, many main models represent hydrological processes, but there are also those
-serving more technical tasks.
+In HydPy, many main models represent hydrological processes, but some serve more
+technical tasks.
 
 .. _land_models:
 
@@ -42,7 +42,7 @@ response units, snow classes, or the like.
 
 There are currently four land model families.
 
-:ref:`HydPy-H` follows the ideas and terminology of the wordwide applied HBV model.
+:ref:`HydPy-H` follows the ideas and terminology of the worldwide applied HBV model.
 Besides |hland_96|, which implements the original HBV96 model
 :cite:p:`ref-Lindstrom1997HBV96`, :ref:`HydPy-H` provides combination models.
 |hland_96p| contains components of the HBV-like model PREVAH
@@ -130,10 +130,10 @@ simulate the damping effects lakes impose on the propagation of flood waves.  Mo
 the various lake model types provide flow regulation and water transfer
 functionalities.
 
-:ref:`HydPy-Dam` implements all available `lake models`. The application models
+:ref:`HydPy-Dam` implements all available `lake models`.  The application models
 |dam_llake|, |dam_lretention|, and |dam_lreservoir| agree with the LARSIM options
 "SEEG", "RUEC", and "TALS" for simulating controlled lakes, retention basins, and
-reservoirs :cite:p:`ref-LARSIM`. |dam_pump|, |dam_sluice|, and |dam_pump_sluice| serve
+reservoirs :cite:p:`ref-LARSIM`.  |dam_pump|, |dam_sluice|, and |dam_pump_sluice| serve
 to simulate the drainage of lowlands via active pumping and sluice-controlled free
 flow.  The application models |dam_v001| to |dam_v005| (which we might replace with a
 single, more flexible model type in the future) cover more complex dam and reservoir
@@ -191,12 +191,12 @@ all individual subbasins or to interpolate station data to subbasin geometries "
 fly" during simulation runs.  HydPy supplies different types of `interpolation models`
 for the latter case.
 
-:ref:`HydPy-Conv` implements four interpolation methods: nearest-neighbour
-(|conv_nn|), inverse distance weighting (|conv_idw|), a combination of inverse distance
-weighting and linear regression, somewhat similar to External Drift Kriging
-(|conv_idw_ed|), and a combination of inverse distance weighting and multiplicative
-adjustments based on long-term averages, suitable for intermittent variables like
-precipitation (|conv_idw_cm|).
+:ref:`HydPy-Conv` implements four interpolation methods: nearest-neighbour (|conv_nn|),
+inverse distance weighting (|conv_idw|), a combination of inverse distance weighting
+and linear regression, somewhat similar to External Drift Kriging (|conv_idw_ed|), and
+a combination of inverse distance weighting and multiplicative adjustments based on
+long-term averages, suitable for intermittent variables like precipitation
+(|conv_idw_cm|).
 
 .. _submodels:
 
@@ -218,7 +218,7 @@ two cases.
 :ref:`HydPy-Meteo` provides all these submodels.  For the second case, there are those
 "io submodels" that handle individual factors like |meteo_temp_io| (air temperature),
 |meteo_precip_io| (precipitation), and |meteo_glob_io| (global radiation), and those
-submodels that supply a group of related factors like |meteo_clear_glob_io| (clear sky
+submodels that supply a group of related factors like |meteo_clear_glob_io| (clear-sky
 solar radiation and global radiation) and |meteo_psun_sun_glob_io| (potential sunshine
 duration, actual sunshine duration, and global radiation).  For the third case, there
 are those "real submodels" like |meteo_glob_fao56|, |meteo_sun_fao56|,
@@ -233,7 +233,7 @@ special-purpose main models.  We divide them into those calculating reference
 evapotranspiration (RET), potential evapotranspiration (PET), and actual
 evapotranspiration (AET).
 
-Note that there is a strict technical separation between the AET on the one side and
+Note that there is a strict technical separation between the AET models on one side and
 the RET and PET models on the other, but only a lax nominal separation between the RET
 and PET models.  This means it is always clear if a main model requires an AET
 submodel, but a RET model like |evap_ret_io| technically also works for a main model
@@ -255,7 +255,7 @@ evapotranspiration estimates of a RET sub-submodel and adjust them according to 
 current month and, in the case of |evap_pet_mlc|, also to the land cover of the
 respective hydrological response units.
 
-There are also two groups of AET models.  |evap_aet_morsim| calculates the actual
+There are also two groups of AET models.  |evap_aet_morsim| calculates actual
 evapotranspiration autonomously based on the LARSIM implementation :cite:p:`ref-LARSIM`
 of the MORECS model :cite:p:`ref-Thompson1981`, while |evap_aet_hbv96| and
 |evap_aet_minhas| adjust potential evapotranspiration estimates, provided by a
@@ -267,8 +267,8 @@ Snow models
 
 Until now, most :ref:`land models <land_models>` possess their own snow module.  We
 plan to provide the same flexibility as for evapotranspiration processes by extracting
-these modules into the :ref:`HydPy-Snow` model family, which currently only provides the
-CemaNeige models |snow_cn| and |snow_cn_minmax|.
+these modules into the :ref:`HydPy-Snow` model family, which currently only provides
+the CemaNeige models |snow_cn| and |snow_cn_minmax|.
 
 Infiltration models
 -------------------
@@ -309,20 +309,21 @@ network.
 The submodels of :ref:`HydPy-SW1D` are specially designed to be used by |sw1d_channel|
 and |sw1d_network| (see above).  |sw1d_lias| can be viewed as the core routing model,
 which implements the "local inertial approximation of the shallow water equations"
-:cite:p:`ref-Bates2010`, whereas |sw1d_storage| generally serves to update the water
-balance of individual stream sections.  Most of the other submodels serve to include
-hydraulic structures like sluices |sw1d_lias_sluice|, pumping stations |sw1d_pump|,
-weirs |sw1d_weir_out|, and gates |sw1d_gate_out|.
+:cite:p:`ref-Bates2010`.  In contrast, |sw1d_storage| generally serves to update the
+water balance of individual stream sections.  Most other submodels include hydraulic
+structures like sluices |sw1d_lias_sluice|, pumping stations |sw1d_pump|, weirs
+|sw1d_weir_out|, and gates |sw1d_gate_out|.
 
 :ref:`HydPy-WQ` provides more general "function-like" submodels that calculate
 discharge or related factors based on water level information or the other way round.
 |wq_trapeze| and |wq_trapeze_strickler| are channel profile models that approximate a
 real channel geometry by an arbitrary number of trapeziums, with |wq_trapeze_strickler|
-providing additional variables based on the Manning-Strickler equation.
-|wq_widths_strickler| and |wq_table_strickler| are similar to |wq_trapeze_strickler|,
-but are a little more flexible (at the cost of being a little more complicated) and
-offer the additional feature of differentiating those parts of a cross section that are
-relevantly involved in water routing from those that are not but still provide
-additional storage capacity (for example, between groynes).  |wq_walrus|, however,
-determines a subbasin's discharge over a weir into a stream network in agreement with
-the WALRUS model :cite:p:`ref-Brauer2014`.
+providing additional variables based on the Manning-Strickler equation.  |wq_widths| is
+similar to |wq_trapeze| in the same way as |wq_widths_strickler| and
+|wq_table_strickler| are similar to |wq_trapeze_strickler|, but they are all a little
+more flexible (at the cost of being a little more complicated) and offer the additional
+feature of differentiating those parts of a cross section that are relevantly involved
+in water routing from those that are not but still provide additional storage capacity
+(for example, between groynes).  |wq_walrus|, however, determines a subbasin's
+discharge over a weir into a stream network in agreement with the WALRUS model
+:cite:p:`ref-Brauer2014`.

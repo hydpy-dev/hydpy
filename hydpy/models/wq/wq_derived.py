@@ -164,6 +164,79 @@ class PerimeterDerivatives(wq_variables.MixinTrapezes, parametertools.Parameter)
         self.values = 2.0 * (1.0 + sideslopes**2.0) ** 0.5
 
 
+class TotalAreasFromWidths(wq_variables.MixinWidths, parametertools.Parameter):
+    """The wetted area of the total cross section below each height [m²]."""
+
+    NDIM: Final[Literal[1]] = 1
+    TYPE: Final = float
+    SPAN = (0.0, None)
+
+    CONTROLPARAMETERS = (wq_control.Heights, wq_control.TotalWidths)
+
+    def update(self) -> None:
+        r"""Calculate the cumulative sum of the trapezoidal areas defined by the
+        height-width pairs based on :math:`A_i = \sum_{k=0}^{i-1}
+        \frac{W_k + W_{k+1}}{2} \cdot (H_{k+1} - H_k)`, with
+        :math:`A = TotalAreasFromWidths`, :math:`W = TotalWidths`, and
+        :math:`H = Heights`.
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbwidths(9)
+        >>> heights(1.0, 3.0, 4.0, 4.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+        >>> totalwidths(2.0, 4.0, 6.0, 14.0, 18.0, 18.0, 24.0, 28.0, 30.0)
+        >>> derived.totalareasfromwidths.update()
+        >>> derived.totalareasfromwidths
+        totalareasfromwidths(0.0, 6.0, 11.0, 11.0, 11.0, 29.0, 50.0, 76.0, 105.0)
+        """
+        control = self.subpars.pars.control
+        h = control.heights.values
+        w = control.totalwidths.values
+        self.values = 0.0
+        self.values[1:] = numpy.cumsum(numpy.diff(h) * (w[:-1] + w[1:]) / 2.0)
+
+
+class SideSlopesFromWidths(wq_variables.MixinWidths, parametertools.Parameter):
+    """The average side slope of the total cross section within each height interval
+    [-].
+
+    The values are directly comparable to those of parameter |SideSlopes|, which
+    means each one equals half of the total width change per height increase.  The
+    side slope of a height interval with zero height (multiple widths for the same
+    height) is infinite.  Above the highest height, the cross section's outlines are
+    vertically oriented, so the last side slope is zero.
+    """
+
+    NDIM: Final[Literal[1]] = 1
+    TYPE: Final = float
+    SPAN = (0.0, None)
+
+    CONTROLPARAMETERS = (wq_control.Heights, wq_control.TotalWidths)
+
+    def update(self) -> None:
+        r"""Calculate the average side slope within each height interval based on
+        :math:`S_i = (T_{i+1} - T_i) / (2 \cdot (H_{i+1} - H_i))`, with
+        :math:`S = SideSlopesFromWidths`,
+        :math;`T = TotalWidths`, and :math:`H = Heights`.
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbwidths(9)
+        >>> heights(1.0, 3.0, 4.0, 4.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+        >>> totalwidths(2.0, 4.0, 6.0, 14.0, 18.0, 18.0, 24.0, 28.0, 30.0)
+        >>> derived.sideslopesfromwidths.update()
+        >>> derived.sideslopesfromwidths
+        sideslopesfromwidths(0.5, 1.0, inf, inf, 0.0, 3.0, 2.0, 1.0, 0.0)
+        """
+        control = self.subpars.pars.control
+        dh = numpy.diff(control.heights.values)
+        dw = numpy.diff(control.totalwidths.values)
+        self.values = 0.0
+        self.values[:-1] = numpy.inf
+        idxs = dh > 0.0
+        self.values[:-1][idxs] = dw[idxs] / (2.0 * dh[idxs])
+
+
 class _SectorWidths(wq_variables.MixinSectorsAndWidths, parametertools.Parameter):
     TYPE: Final = float
     SPAN = (0.0, None)

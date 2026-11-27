@@ -325,6 +325,164 @@ class Calc_WaterDepth_V3(modeltools.Method):
         fac.waterdepth = max(fac.waterlevel - con.heights[0], 0.0)
 
 
+class Calc_WaterDepth_V4(modeltools.Method):
+    r"""Calculate the water depth based on the current total wetted area.
+
+    Basic equation:
+      .. math::
+        D = H_i - H_0 + \frac{2 \cdot (A - A_i^*)}
+        {W_i + \sqrt{W_i^2 + 4 \cdot S_i \cdot (A - A_i^*)}}
+        \\ \\
+        D = WaterDepth \\
+        A = TotalArea \\
+        H = Heights \\
+        W = TotalWidths \\
+        A^* = TotalAreasFromWidths \\
+        S = SideSlopesFromWidths
+
+    The index :math:`i` refers to the height interval that contains the searched water
+    level (:math:`A_i^* < A \leq A_{i+1}^*` or the highest index if :math:`A` exceeds
+    the highest value of :math:`A^*`).
+
+    Examples:
+
+        One can understand |Calc_WaterDepth_V4| as an inverse method of the combination
+        of method |Calc_TotalAreas_V1| with method |Calc_TotalArea_V1|.  The former
+        calculates sector-specific total areas, and the latter sums them up.  This sum
+        depends only on the total widths of the whole cross section, not on its
+        separation into sectors.  Hence, |Calc_WaterDepth_V4| can ignore the sectors,
+        and the following convenience function allows the creation of examples that are
+        directly comparable to those on method |Calc_TotalAreas_V1|:
+
+        >>> from hydpy import print_vector
+        >>> def test(*totalareas):
+        ...     derived.totalareasfromwidths.update()
+        ...     derived.sideslopesfromwidths.update()
+        ...     for totalarea in totalareas:
+        ...         factors.totalarea = totalarea
+        ...         model.calc_waterdepth_v4()
+        ...         print_vector([totalarea, factors.waterdepth.value])
+
+        The first example relies on the same heights and total widths as the example
+        on method |Calc_TotalAreas_V1|.  We pass the sums of the sector-specific total
+        areas calculated there (e.g. 17 + 8 + 4 + 0 = 29 m² for a water level of 5 m)
+        and so find the water depths that correspond to the water levels used as input
+        data there (minus the lowest height of 1 m).  Note that zero and negative total
+        areas result in zero water depths and that multiple widths for the same height
+        (here, at a height of 4 m) do not cause problems:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbwidths(9)
+        >>> heights(1.0, 3.0, 4.0, 4.0, 4.0, 5.0, 6.0, 7.0, 8.0)
+        >>> totalwidths(2.0, 4.0, 6.0, 14.0, 18.0, 18.0, 24.0, 28.0, 30.0)
+        >>> test(-0.5, 0.0, 2.5, 6.0, 11.0, 29.0, 50.0, 76.0, 105.0, 135.0, 165.0)
+        -0.5, 0.0
+        0.0, 0.0
+        2.5, 1.0
+        6.0, 2.0
+        11.0, 3.0
+        29.0, 4.0
+        50.0, 5.0
+        76.0, 6.0
+        105.0, 7.0
+        135.0, 8.0
+        165.0, 9.0
+
+        The following total areas lie within the individual height intervals.
+        Method |Calc_WaterDepth_V4| also works for vertical walls (:math:`S_i = 0`).
+        In the given example, such walls occur between the heights of 4 m and 5 m
+        (total area of 20 m²) and above the highest height of 8 m (total areas of
+        120 m² and 150 m²):
+
+        >>> test(1.0, 8.0, 20.0, 39.0, 63.0, 90.0, 120.0, 150.0)
+        1.0, 0.44949
+        8.0, 2.44949
+        20.0, 3.5
+        39.0, 4.511885
+        63.0, 5.519202
+        90.0, 6.491377
+        120.0, 7.5
+        150.0, 8.5
+
+        The second example deals with a triangular profile, which is the special case
+        of a zero bottom width (:math:`W_i = 0`):
+
+        >>> nmbwidths(2)
+        >>> heights(1.0, 3.0)
+        >>> totalwidths(0.0, 4.0)
+        >>> test(0.0, 1.0, 4.0, 8.0)
+        0.0, 0.0
+        1.0, 1.0
+        4.0, 2.0
+        8.0, 3.0
+
+        If the lowest height interval has zero widths, it does not contain any water.
+        |Calc_WaterDepth_V4| skips it (like all other height intervals with zero
+        area), so the basic equation never faces zero bottom widths and vertical walls
+        at the same time.  Hence, the water depth jumps from zero to this interval's
+        height as soon as the total area becomes positive:
+
+        >>> nmbwidths(3)
+        >>> heights(1.0, 2.0, 4.0)
+        >>> totalwidths(0.0, 0.0, 4.0)
+        >>> test(0.0, 0.0001, 1.0, 4.0)
+        0.0, 0.0
+        0.0001, 1.01
+        1.0, 2.0
+        4.0, 3.0
+
+        The third example deals with a rectangular profile defined by a single
+        height/width pair:
+
+        >>> nmbwidths(1)
+        >>> heights(1.0)
+        >>> totalwidths(2.0)
+        >>> test(-1.0, 0.0, 1.0, 4.0)
+        -1.0, 0.0
+        0.0, 0.0
+        1.0, 0.5
+        4.0, 2.0
+    """
+
+    CONTROLPARAMETERS = (
+        wq_control.NmbWidths,
+        wq_control.Heights,
+        wq_control.TotalWidths,
+    )
+    DERIVEDPARAMETERS = (
+        wq_derived.TotalAreasFromWidths,
+        wq_derived.SideSlopesFromWidths,
+    )
+    REQUIREDSEQUENCES = (wq_factors.TotalArea,)
+    RESULTSEQUENCES = (wq_factors.WaterDepth,)
+
+    @staticmethod
+    def __call__(model: modeltools.SegmentModel, /) -> None:
+        con = model.parameters.control.fastaccess
+        der = model.parameters.derived.fastaccess
+        fac = model.sequences.factors.fastaccess
+
+        a: float = fac.totalarea
+        if a <= 0.0:
+            fac.waterdepth = 0.0
+        else:
+            for j in range(1, con.nmbwidths):
+                if a <= der.totalareasfromwidths[j]:
+                    i = j - 1
+                    break
+            else:
+                i = con.nmbwidths - 1
+            a -= der.totalareasfromwidths[i]
+            w: float = con.totalwidths[i]
+            s: float = der.sideslopesfromwidths[i]
+            fac.waterdepth = (
+                con.heights[i]
+                - con.heights[0]
+                + 2.0 * a / (w + (w**2.0 + 4.0 * s * a) ** 0.5)
+            )
+
+
 class Calc_WaterLevel_V1(modeltools.Method):
     r"""Calculate the water level based on the current water depth.
 
@@ -430,6 +588,20 @@ class Calc_Index_Excess_Weight_V1(modeltools.Method):
         7, 2.0, 0.0, nan
         8, 2.0, 1.0, nan
         9, 2.0, 2.0, nan
+
+        If there is only a single measured height, there is never a next-upper height,
+        so |Weight| is always |numpy.nan|:
+
+        >>> nmbwidths(1)
+        >>> heights(1.0)
+        >>> for waterlevel in range(3):
+        ...     factors.waterlevel = waterlevel
+        ...     model.calc_index_excess_weight_v1()
+        ...     print_vector([waterlevel, aides.index.value, aides.excess.value,
+        ...                   aides.weight.value])
+        0, 0.0, 0.0, nan
+        1, 0.0, 0.0, nan
+        2, 0.0, 1.0, nan
     """
 
     CONTROLPARAMETERS = (wq_control.NmbWidths, wq_control.Heights)
@@ -444,8 +616,8 @@ class Calc_Index_Excess_Weight_V1(modeltools.Method):
 
         if fac.waterlevel <= con.heights[0]:
             aid.index = 0.0
-            aid.weight = 0.0
             aid.excess = 0.0
+            aid.weight = 0.0 if con.nmbwidths > 1 else modelutils.nan
         else:
             for i in range(con.nmbwidths - 1):
                 if fac.waterlevel < con.heights[i + 1]:
@@ -1429,6 +1601,38 @@ class Calc_WettedPerimeter_V1(modeltools.Method):
         fac.wettedperimeter = 0.0
         for i in range(con.nmbtrapezes):
             fac.wettedperimeter += fac.wettedperimeters[i]
+
+
+class Calc_FlowPerimeter_V1(modeltools.Method):
+    r"""Sum up the individual cross-section sectors' flow perimeters.
+
+    Basic equation:
+      .. math::
+        FlowPerimeter = \sum_{i=1}^{NmbSectors} FlowPerimeters_i
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbsectors(3)
+        >>> factors.flowperimeters(2.0, 3.0, 1.0)
+        >>> model.calc_flowperimeter_v1()
+        >>> factors.flowperimeter
+        flowperimeter(6.0)
+    """
+
+    CONTROLPARAMETERS = (wq_control.NmbSectors,)
+    REQUIREDSEQUENCES = (wq_factors.FlowPerimeters,)
+    RESULTSEQUENCES = (wq_factors.FlowPerimeter,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, /) -> None:
+        con = model.parameters.control.fastaccess
+        fac = model.sequences.factors.fastaccess
+
+        fac.flowperimeter = 0.0
+        for i in range(con.nmbsectors):
+            fac.flowperimeter += fac.flowperimeters[i]
 
 
 class Calc_WettedPerimeterDerivatives_V1(modeltools.Method):
@@ -2610,6 +2814,27 @@ class Set_WettedArea_V1(modeltools.Method):
         fac.wettedarea = wettedarea
 
 
+class Set_TotalArea_V1(modeltools.Method):
+    """Set the total wetted area in m².
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> model.set_totalarea_v1(2.0)
+        >>> factors.totalarea
+        totalarea(2.0)
+    """
+
+    RESULTSEQUENCES = (wq_factors.TotalArea,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, totalarea: float, /) -> None:
+        fac = model.sequences.factors.fastaccess
+
+        fac.totalarea = totalarea
+
+
 class Use_WaterDepth_V1(modeltools.SetAutoMethod):
     """Set the water depth in m and use it to calculate all other properties.
 
@@ -2940,6 +3165,79 @@ class Use_WaterDepth_V4(modeltools.SetAutoMethod):
         wq_fluxes.Discharges,
         wq_fluxes.Discharge,
         wq_factors.Celerity,
+    )
+
+
+class Use_WaterDepth_V5(modeltools.SetAutoMethod):
+    """Set the water depth in m and use it to calculate all other properties.
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbsectors(2)
+        >>> nmbwidths(3)
+        >>> heights(1.0, 3.0, 3.0)
+        >>> flowwidths(2.0, 2.0, 4.0)
+        >>> totalwidths(2.0, 2.0, 6.0)
+        >>> transitions(1)
+        >>> derived.sectorflowwidths.update()
+        >>> derived.sectortotalwidths.update()
+        >>> derived.sectorflowareasfromwidths.update()
+        >>> derived.sectortotalareasfromwidths.update()
+        >>> derived.sectorflowperimetersfromwidths.update()
+        >>> model.use_waterdepth_v5(3.0)
+        >>> factors.waterdepth
+        waterdepth(3.0)
+        >>> factors.waterlevel
+        waterlevel(4.0)
+        >>> factors.flowarea
+        flowarea(8.0)
+        >>> factors.totalarea
+        totalarea(10.0)
+        >>> factors.flowperimeter
+        flowperimeter(12.0)
+    """
+
+    SUBMETHODS = (
+        Set_WaterDepth_V1,
+        Calc_WaterLevel_V2,
+        Calc_Index_Excess_Weight_V1,
+        Calc_FlowWidths_V1,
+        Calc_TotalWidths_V1,
+        Calc_FlowAreas_V1,
+        Calc_TotalAreas_V1,
+        Calc_FlowPerimeters_V1,
+        Calc_FlowArea_V1,
+        Calc_TotalArea_V1,
+        Calc_FlowPerimeter_V1,
+    )
+    CONTROLPARAMETERS = (
+        wq_control.NmbSectors,
+        wq_control.NmbWidths,
+        wq_control.Heights,
+    )
+    DERIVEDPARAMETERS = (
+        wq_derived.SectorFlowWidths,
+        wq_derived.SectorTotalWidths,
+        wq_derived.SectorFlowAreasFromWidths,
+        wq_derived.SectorTotalAreasFromWidths,
+        wq_derived.SectorFlowPerimetersFromWidths,
+    )
+    RESULTSEQUENCES = (
+        wq_factors.WaterDepth,
+        wq_factors.WaterLevel,
+        wq_aides.Index,
+        wq_aides.Excess,
+        wq_aides.Weight,
+        wq_factors.FlowWidths,
+        wq_factors.TotalWidths,
+        wq_factors.FlowAreas,
+        wq_factors.FlowArea,
+        wq_factors.TotalAreas,
+        wq_factors.TotalArea,
+        wq_factors.FlowPerimeters,
+        wq_factors.FlowPerimeter,
     )
 
 
@@ -3276,6 +3574,79 @@ class Use_WaterLevel_V4(modeltools.SetAutoMethod):
     )
 
 
+class Use_WaterLevel_V5(modeltools.SetAutoMethod):
+    """Set the water level in m and use it to calculate all other properties.
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbsectors(2)
+        >>> nmbwidths(3)
+        >>> heights(1.0, 3.0, 3.0)
+        >>> flowwidths(2.0, 2.0, 4.0)
+        >>> totalwidths(2.0, 2.0, 6.0)
+        >>> transitions(1)
+        >>> derived.sectorflowwidths.update()
+        >>> derived.sectortotalwidths.update()
+        >>> derived.sectorflowareasfromwidths.update()
+        >>> derived.sectortotalareasfromwidths.update()
+        >>> derived.sectorflowperimetersfromwidths.update()
+        >>> model.use_waterlevel_v5(4.0)
+        >>> factors.waterdepth
+        waterdepth(3.0)
+        >>> factors.waterlevel
+        waterlevel(4.0)
+        >>> factors.flowarea
+        flowarea(8.0)
+        >>> factors.totalarea
+        totalarea(10.0)
+        >>> factors.flowperimeter
+        flowperimeter(12.0)
+    """
+
+    SUBMETHODS = (
+        Set_WaterLevel_V1,
+        Calc_WaterDepth_V3,
+        Calc_Index_Excess_Weight_V1,
+        Calc_FlowWidths_V1,
+        Calc_TotalWidths_V1,
+        Calc_FlowAreas_V1,
+        Calc_TotalAreas_V1,
+        Calc_FlowPerimeters_V1,
+        Calc_FlowArea_V1,
+        Calc_TotalArea_V1,
+        Calc_FlowPerimeter_V1,
+    )
+    CONTROLPARAMETERS = (
+        wq_control.NmbSectors,
+        wq_control.NmbWidths,
+        wq_control.Heights,
+    )
+    DERIVEDPARAMETERS = (
+        wq_derived.SectorFlowWidths,
+        wq_derived.SectorTotalWidths,
+        wq_derived.SectorFlowAreasFromWidths,
+        wq_derived.SectorTotalAreasFromWidths,
+        wq_derived.SectorFlowPerimetersFromWidths,
+    )
+    RESULTSEQUENCES = (
+        wq_factors.WaterDepth,
+        wq_factors.WaterLevel,
+        wq_aides.Index,
+        wq_aides.Excess,
+        wq_aides.Weight,
+        wq_factors.FlowWidths,
+        wq_factors.TotalWidths,
+        wq_factors.FlowAreas,
+        wq_factors.FlowArea,
+        wq_factors.TotalAreas,
+        wq_factors.TotalArea,
+        wq_factors.FlowPerimeters,
+        wq_factors.FlowPerimeter,
+    )
+
+
 class Use_WettedArea_V1(modeltools.SetAutoMethod):
     """Set the wetted area in m² and use it to calculate all other properties.
 
@@ -3330,6 +3701,90 @@ class Use_WettedArea_V1(modeltools.SetAutoMethod):
         wq_factors.WettedArea,
         wq_factors.WettedPerimeters,
         wq_factors.WettedPerimeter,
+    )
+
+
+class Use_WettedArea_V2(modeltools.SetAutoMethod):
+    """Set the total wetted area in m² and use it to calculate all other properties.
+
+    Example:
+
+        |Use_WettedArea_V2| interprets the given area as the total cross-section's
+        wetted area.  Hence, if the total widths exceed the flow widths, the given
+        area is larger than the resulting wetted area of those subareas involved in
+        water routing:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbsectors(2)
+        >>> nmbwidths(3)
+        >>> heights(1.0, 3.0, 3.0)
+        >>> flowwidths(2.0, 2.0, 4.0)
+        >>> totalwidths(2.0, 2.0, 6.0)
+        >>> transitions(1)
+        >>> derived.sectorflowwidths.update()
+        >>> derived.sectortotalwidths.update()
+        >>> derived.sectorflowareasfromwidths.update()
+        >>> derived.sectortotalareasfromwidths.update()
+        >>> derived.sectorflowperimetersfromwidths.update()
+        >>> derived.totalareasfromwidths.update()
+        >>> derived.sideslopesfromwidths.update()
+        >>> model.use_wettedarea_v2(10.0)
+        >>> factors.waterdepth
+        waterdepth(3.0)
+        >>> factors.waterlevel
+        waterlevel(4.0)
+        >>> factors.flowarea
+        flowarea(8.0)
+        >>> factors.totalarea
+        totalarea(10.0)
+        >>> factors.flowperimeter
+        flowperimeter(12.0)
+    """
+
+    SUBMETHODS = (
+        Set_TotalArea_V1,
+        Calc_WaterDepth_V4,
+        Calc_WaterLevel_V2,
+        Calc_Index_Excess_Weight_V1,
+        Calc_FlowWidths_V1,
+        Calc_TotalWidths_V1,
+        Calc_FlowAreas_V1,
+        Calc_TotalAreas_V1,
+        Calc_FlowPerimeters_V1,
+        Calc_FlowArea_V1,
+        Calc_TotalArea_V1,
+        Calc_FlowPerimeter_V1,
+    )
+    CONTROLPARAMETERS = (
+        wq_control.NmbSectors,
+        wq_control.NmbWidths,
+        wq_control.Heights,
+        wq_control.TotalWidths,
+    )
+    DERIVEDPARAMETERS = (
+        wq_derived.SectorFlowWidths,
+        wq_derived.SectorTotalWidths,
+        wq_derived.SectorFlowAreasFromWidths,
+        wq_derived.SectorTotalAreasFromWidths,
+        wq_derived.SectorFlowPerimetersFromWidths,
+        wq_derived.TotalAreasFromWidths,
+        wq_derived.SideSlopesFromWidths,
+    )
+    RESULTSEQUENCES = (
+        wq_factors.WaterDepth,
+        wq_factors.WaterLevel,
+        wq_aides.Index,
+        wq_aides.Excess,
+        wq_aides.Weight,
+        wq_factors.FlowWidths,
+        wq_factors.TotalWidths,
+        wq_factors.FlowAreas,
+        wq_factors.FlowArea,
+        wq_factors.TotalAreas,
+        wq_factors.TotalArea,
+        wq_factors.FlowPerimeters,
+        wq_factors.FlowPerimeter,
     )
 
 
@@ -3417,6 +3872,28 @@ class Get_WettedArea_V2(modeltools.Method):
         return fac.totalarea
 
 
+class Get_WettedArea_V3(modeltools.Method):
+    """Get the wetted area of those subareas of the cross section involved in water
+    routing in m².
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> factors.flowarea = 2.0
+        >>> model.get_wettedarea_v3()
+        2.0
+    """
+
+    REQUIREDSEQUENCES = (wq_factors.FlowArea,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, /) -> float:
+        fac = model.sequences.factors.fastaccess
+
+        return fac.flowarea
+
+
 class Get_WettedPerimeter_V1(modeltools.Method):
     """Get the wetted perimeter in m.
 
@@ -3436,6 +3913,28 @@ class Get_WettedPerimeter_V1(modeltools.Method):
         fac = model.sequences.factors.fastaccess
 
         return fac.wettedperimeter
+
+
+class Get_WettedPerimeter_V2(modeltools.Method):
+    """Get the wetted perimeter of those subareas of the cross section involved in
+    water routing in m.
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> factors.flowperimeter = 2.0
+        >>> model.get_wettedperimeter_v2()
+        2.0
+    """
+
+    REQUIREDSEQUENCES = (wq_factors.FlowPerimeter,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, /) -> float:
+        fac = model.sequences.factors.fastaccess
+
+        return fac.flowperimeter
 
 
 class Get_SurfaceWidth_V1(modeltools.Method):
@@ -3537,20 +4036,26 @@ class Model(modeltools.AdHocModel, modeltools.SubmodelInterface):
         Set_WaterDepth_V1,
         Set_WaterLevel_V1,
         Set_WettedArea_V1,
+        Set_TotalArea_V1,
         Use_WaterDepth_V1,
         Use_WaterDepth_V2,
         Use_WaterDepth_V3,
         Use_WaterDepth_V4,
+        Use_WaterDepth_V5,
         Use_WaterLevel_V1,
         Use_WaterLevel_V2,
         Use_WaterLevel_V3,
         Use_WaterLevel_V4,
+        Use_WaterLevel_V5,
         Use_WettedArea_V1,
+        Use_WettedArea_V2,
         Get_WaterDepth_V1,
         Get_WaterLevel_V1,
         Get_WettedArea_V1,
         Get_WettedArea_V2,
+        Get_WettedArea_V3,
         Get_WettedPerimeter_V1,
+        Get_WettedPerimeter_V2,
         Get_SurfaceWidth_V1,
         Get_SurfaceWidth_V2,
         Get_Discharge_V1,
@@ -3560,6 +4065,7 @@ class Model(modeltools.AdHocModel, modeltools.SubmodelInterface):
         Calc_WaterDepth_V1,
         Calc_WaterDepth_V2,
         Calc_WaterDepth_V3,
+        Calc_WaterDepth_V4,
         Calc_WaterLevel_V1,
         Calc_WaterLevel_V2,
         Calc_Index_Excess_Weight_V1,
@@ -3575,6 +4081,7 @@ class Model(modeltools.AdHocModel, modeltools.SubmodelInterface):
         Calc_FlowPerimeters_V1,
         Calc_FlowPerimeters_V2,
         Calc_WettedPerimeter_V1,
+        Calc_FlowPerimeter_V1,
         Calc_WettedPerimeterDerivatives_V1,
         Calc_FlowPerimeterDerivatives_V1,
         Calc_FlowPerimeterDerivatives_V2,
@@ -3704,9 +4211,10 @@ class WidthsModel(modeltools.AdHocModel):
         ...     figure = model.plot(label=label)
         ...     save_autofig(f"wq_widths_{example}.png", figure=figure)
 
-        Basically, "width models" as |wq_widths_strickler| rely on cross-section widths
-        measured (or otherwise estimated) at different heights.  In the case of a
-        simple rectangular profile, defining a single measurement suffices:
+        Basically, "width models" as |wq_widths| and |wq_widths_strickler| rely on
+        cross-section widths measured (or otherwise estimated) at different heights.
+        In the case of a simple rectangular profile, defining a single measurement
+        suffices:
 
         >>> from hydpy.models.wq_widths_strickler import *
         >>> parameterstep()

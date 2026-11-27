@@ -1895,6 +1895,7 @@ class SubmodelGraph:
         wq_trapeze
         wq_trapeze_strickler
         wq_walrus
+        wq_widths
         wq_widths_strickler
         """
         dirpath = models.__path__[0]

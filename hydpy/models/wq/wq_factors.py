@@ -81,6 +81,14 @@ class WettedPerimeter(sequencetools.FactorSequence):
     SPAN = (0.0, None)
 
 
+class FlowPerimeter(sequencetools.FactorSequence):
+    """The total wetted perimeter of those subareas of the cross section involved in
+    water routing [m]."""
+
+    NDIM: Final[Literal[0]] = 0
+    SPAN = (0.0, None)
+
+
 class WettedPerimeterDerivatives(
     wq_variables.MixinTrapezes, sequencetools.FactorSequence
 ):

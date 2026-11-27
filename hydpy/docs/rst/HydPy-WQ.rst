@@ -19,4 +19,5 @@ Available models:
    wq_trapeze
    wq_trapeze_strickler
    wq_walrus
+   wq_widths
    wq_widths_strickler

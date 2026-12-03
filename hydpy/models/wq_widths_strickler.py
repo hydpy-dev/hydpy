@@ -53,9 +53,9 @@ ________
 We create the same channel configuration as used in the :ref:`musk_mct_long_segments`
 example.  Note that the first two height/width pairs would principally suffice for
 representing the same simple trapezoidal channel profile.  However, we prefer to add a
-third pair at an extreme height to ensure the vertical orientation of the cross
-section's-outlines above the highest height does not cause deviations from the original
-example's results:
+third pair at an extreme height to ensure the vertical orientation of the
+cross-section's outlines above the highest height does not cause deviations from the
+original example's results:
 
 >>> from hydpy.models.musk_mct import *
 >>> parameterstep()
@@ -510,7 +510,7 @@ KinW-Implicit-Euler
 ___________________
 
 Next, we use |kinw_impl_euler| as the main model.  Its better stability regarding
-discontinuous channel profiles eases defining more complex cross sections.  Hence, we
+discontinuous channel profiles eases defining more complex cross-sections.  Hence, we
 can reuse the test configuration of the :ref:`kinw_impl_euler_overbank_flow` example:
 
 >>> from hydpy import reverse_model_wildcard_import

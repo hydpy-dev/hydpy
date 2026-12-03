@@ -46,7 +46,7 @@ class WBRVR(kinw_variables.MixinSubsections, sequencetools.AideSequence):
 
 class WBG(kinw_variables.MixinSubsections, sequencetools.AideSequence):
     """Wasserspiegelbreite des gesamten Querschnittes (water level width of the total
-    cross section) [m]."""
+    cross-section) [m]."""
 
     NDIM: Final[Literal[1]] = 1
     SPAN = (0.0, None)

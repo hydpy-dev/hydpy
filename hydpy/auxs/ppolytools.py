@@ -1254,7 +1254,7 @@ class PPolys(interptools.InterpAlgorithm):
     You can create them with different linear or spline interpolation methods, and the
     x points (in this case, representing inflow) can differ (the y values, which
     represent the branched outflow, usually differ too, of course).  The following
-    examples demonstrate this by assuming the water arriving at a cross section is
+    examples demonstrate this by assuming the water arriving at a cross-section is
     partly diverted to three nodes named `branch1`, `branch2`, and `branch3`, and the
     rest stays in the river and so reaches node `main`:
 

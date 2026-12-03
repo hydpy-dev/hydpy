@@ -43,8 +43,8 @@ class Model(sw1d_model.Main_CrossSectionModel_V2, routinginterfaces.RoutingModel
     ADD_METHODS = (
         sw1d_model.Calc_WaterLevelUpstream_V1,
         sw1d_model.Calc_WaterLevel_V3,
-        sw1d_model.Calc_WaterDepth_WettedArea_CrossSectionModel_V2,
-        sw1d_model.Calc_WaterDepth_WettedArea_V1,
+        sw1d_model.Calc_WaterDepth_TotalArea_CrossSectionModel_V2,
+        sw1d_model.Calc_WaterDepth_TotalArea_V1,
         sw1d_model.Calc_MaxTimeStep_V4,
     )
     OUTLET_METHODS = (sw1d_model.Calc_DischargeVolume_V2,)

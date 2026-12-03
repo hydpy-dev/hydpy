@@ -247,7 +247,7 @@ class Calc_MaxTimeStep_V2(modeltools.Method):
 
     Basic equation:
       :math:`MaxTimeStep = TimeStepFactor \cdot
-      \frac{1000 \cdot LengthDownstream}{5 / 3 \cdot |Inflow| / WettedArea}`
+      \frac{1000 \cdot LengthDownstream}{5 / 3 \cdot |Inflow| / TotalArea}`
 
     Examples:
 
@@ -255,7 +255,7 @@ class Calc_MaxTimeStep_V2(modeltools.Method):
         >>> parameterstep()
         >>> timestepfactor(0.5)
         >>> lengthdownstream(2.0)
-        >>> factors.wettedarea = 5.0
+        >>> factors.totalarea = 5.0
         >>> fluxes.inflow = 6.0
         >>> model.calc_maxtimestep_v2()
         >>> factors.maxtimestep
@@ -269,17 +269,17 @@ class Calc_MaxTimeStep_V2(modeltools.Method):
         maxtimestep(inf)
 
         To prevent zero division, |Calc_MaxTimeStep_V2| also sets the maximum time step
-        to infinity if there is no wetted area:
+        to infinity if the total wetted area is zero:
 
         >>> fluxes.inflow = 6.0
-        >>> factors.wettedarea = 0.0
+        >>> factors.totalarea = 0.0
         >>> model.calc_maxtimestep_v2()
         >>> factors.maxtimestep
         maxtimestep(inf)
     """
 
     CONTROLPARAMETERS = (sw1d_control.LengthDownstream, sw1d_control.TimeStepFactor)
-    REQUIREDSEQUENCES = (sw1d_fluxes.Inflow, sw1d_factors.WettedArea)
+    REQUIREDSEQUENCES = (sw1d_fluxes.Inflow, sw1d_factors.TotalArea)
     RESULTSEQUENCES = (sw1d_factors.MaxTimeStep,)
 
     @staticmethod
@@ -287,8 +287,8 @@ class Calc_MaxTimeStep_V2(modeltools.Method):
         con = model.parameters.control.fastaccess
         fac = model.sequences.factors.fastaccess
         flu = model.sequences.fluxes.fastaccess
-        if (flu.inflow != 0.0) and (fac.wettedarea > 0.0):
-            cel: float = modelutils.fabs(5.0 / 3.0 * flu.inflow / fac.wettedarea)
+        if (flu.inflow != 0.0) and (fac.totalarea > 0.0):
+            cel: float = modelutils.fabs(5.0 / 3.0 * flu.inflow / fac.totalarea)
             fac.maxtimestep = con.timestepfactor * 1000.0 * con.lengthdownstream / cel
         else:
             fac.maxtimestep = modelutils.inf
@@ -366,7 +366,7 @@ class Calc_MaxTimeStep_V4(modeltools.Method):
 
     Basic equation:
       :math:`MaxTimeStep = TimeStepFactor \cdot
-      \frac{1000 \cdot LengthUpstream}{5 / 3 \cdot |Outflow| / WettedArea}`
+      \frac{1000 \cdot LengthUpstream}{5 / 3 \cdot |Outflow| / TotalArea}`
 
     Examples:
 
@@ -374,7 +374,7 @@ class Calc_MaxTimeStep_V4(modeltools.Method):
         >>> parameterstep()
         >>> timestepfactor(0.5)
         >>> lengthupstream(2.0)
-        >>> factors.wettedarea = 5.0
+        >>> factors.totalarea = 5.0
         >>> fluxes.outflow = 6.0
         >>> model.calc_maxtimestep_v4()
         >>> factors.maxtimestep
@@ -388,17 +388,17 @@ class Calc_MaxTimeStep_V4(modeltools.Method):
         maxtimestep(inf)
 
         To prevent zero division, |Calc_MaxTimeStep_V4| also sets the maximum time step
-        to infinity if there is no wetted area:
+        to infinity if the total wetted area is zero:
 
         >>> fluxes.outflow = 6.0
-        >>> factors.wettedarea = 0.0
+        >>> factors.totalarea = 0.0
         >>> model.calc_maxtimestep_v4()
         >>> factors.maxtimestep
         maxtimestep(inf)
     """
 
     CONTROLPARAMETERS = (sw1d_control.LengthUpstream, sw1d_control.TimeStepFactor)
-    REQUIREDSEQUENCES = (sw1d_fluxes.Outflow, sw1d_factors.WettedArea)
+    REQUIREDSEQUENCES = (sw1d_fluxes.Outflow, sw1d_factors.TotalArea)
     RESULTSEQUENCES = (sw1d_factors.MaxTimeStep,)
 
     @staticmethod
@@ -406,8 +406,8 @@ class Calc_MaxTimeStep_V4(modeltools.Method):
         con = model.parameters.control.fastaccess
         fac = model.sequences.factors.fastaccess
         flu = model.sequences.fluxes.fastaccess
-        if (flu.outflow != 0.0) and (fac.wettedarea > 0.0):
-            cel: float = modelutils.fabs(5.0 / 3.0 * flu.outflow / fac.wettedarea)
+        if (flu.outflow != 0.0) and (fac.totalarea > 0.0):
+            cel: float = modelutils.fabs(5.0 / 3.0 * flu.outflow / fac.totalarea)
             fac.maxtimestep = con.timestepfactor * 1000.0 * con.lengthupstream / cel
         else:
             fac.maxtimestep = modelutils.inf
@@ -542,7 +542,7 @@ class Calc_MaxTimeStep_V6(modeltools.Method):
 
     Basic equation:
       :math:`MaxTimeStep = TimeStepFactor \cdot
-      \frac{1000 \cdot LengthMin}{5 / 3 \cdot |Discharge| / WettedArea}`
+      \frac{1000 \cdot LengthMin}{5 / 3 \cdot |Discharge| / TotalArea}`
 
     Examples:
 
@@ -550,7 +550,7 @@ class Calc_MaxTimeStep_V6(modeltools.Method):
         >>> parameterstep()
         >>> timestepfactor(0.5)
         >>> derived.lengthmin(2.0)
-        >>> factors.wettedarea = 5.0
+        >>> factors.totalarea = 5.0
         >>> states.discharge = -6.0
         >>> model.calc_maxtimestep_v6()
         >>> factors.maxtimestep
@@ -564,10 +564,10 @@ class Calc_MaxTimeStep_V6(modeltools.Method):
         maxtimestep(inf)
 
         To prevent zero division, |Calc_MaxTimeStep_V6| also sets the maximum time step
-        to infinity if there is no wetted area:
+        to infinity if the total wetted area is zero:
 
         >>> states.discharge = 6.0
-        >>> factors.wettedarea = 0.0
+        >>> factors.totalarea = 0.0
         >>> model.calc_maxtimestep_v6()
         >>> factors.maxtimestep
         maxtimestep(inf)
@@ -575,7 +575,7 @@ class Calc_MaxTimeStep_V6(modeltools.Method):
 
     CONTROLPARAMETERS = (sw1d_control.TimeStepFactor,)
     DERIVEDPARAMETERS = (sw1d_derived.LengthMin,)
-    REQUIREDSEQUENCES = (sw1d_states.Discharge, sw1d_factors.WettedArea)
+    REQUIREDSEQUENCES = (sw1d_states.Discharge, sw1d_factors.TotalArea)
     RESULTSEQUENCES = (sw1d_factors.MaxTimeStep,)
 
     @staticmethod
@@ -584,8 +584,8 @@ class Calc_MaxTimeStep_V6(modeltools.Method):
         der = model.parameters.derived.fastaccess
         fac = model.sequences.factors.fastaccess
         sta = model.sequences.states.fastaccess
-        if (sta.discharge != 0.0) and (fac.wettedarea > 0.0):
-            cel: float = modelutils.fabs(5.0 / 3.0 * sta.discharge / fac.wettedarea)
+        if (sta.discharge != 0.0) and (fac.totalarea > 0.0):
+            cel: float = modelutils.fabs(5.0 / 3.0 * sta.discharge / fac.totalarea)
             fac.maxtimestep = con.timestepfactor * 1000.0 * der.lengthmin / cel
         else:
             fac.maxtimestep = modelutils.inf
@@ -1024,12 +1024,13 @@ class Calc_WaterDepth_WaterLevel_V1(modeltools.Method):
             )
 
 
-class Calc_WaterDepth_WettedArea_CrossSectionModel_V2(modeltools.Method):
+class Calc_WaterDepth_TotalArea_CrossSectionModel_V2(modeltools.Method):
     """Let a submodel that follows the |CrossSectionModel_V2| submodel interface
-    calculate the water depth and the wetted area based on the current water level."""
+    calculate the water depth and the total wetted area based on the current water
+    level."""
 
     REQUIREDSEQUENCES = (sw1d_factors.WaterLevel,)
-    RESULTSEQUENCES = (sw1d_factors.WaterDepth, sw1d_factors.WettedArea)
+    RESULTSEQUENCES = (sw1d_factors.WaterDepth, sw1d_factors.TotalArea)
 
     @staticmethod
     def __call__(
@@ -1038,17 +1039,19 @@ class Calc_WaterDepth_WettedArea_CrossSectionModel_V2(modeltools.Method):
         fac = model.sequences.factors.fastaccess
         submodel.use_waterlevel(fac.waterlevel)
         fac.waterdepth = submodel.get_waterdepth()
-        fac.wettedarea = submodel.get_flowarea()
+        fac.totalarea = submodel.get_totalarea()
 
 
-class Calc_WaterDepth_WettedArea_V1(modeltools.Method):
+class Calc_WaterDepth_TotalArea_V1(modeltools.Method):
     """Let a submodel that follows the |CrossSectionModel_V2| submodel interface
-    calculate the water depth and the wetted area based on the current water level.
+    calculate the water depth and the total wetted area based on the current water
+    level.
 
     Example:
 
         We use |wq_trapeze| as an example submodel and configure it so that a water
-        level of 5 m corresponds to a water depth of 4 m and a wetted area of 18 m²:
+        level of 5 m corresponds to a water depth of 4 m and a total wetted area of
+        18 m²:
 
         >>> from hydpy.models.sw1d_pump import *
         >>> parameterstep()
@@ -1058,21 +1061,21 @@ class Calc_WaterDepth_WettedArea_V1(modeltools.Method):
         ...     bottomwidths(2.0, 0.0, 2.0)
         ...     sideslopes(0.0, 2.0, 2.0)
         >>> factors.waterlevel = 5.0
-        >>> model.calc_waterdepth_wettedarea_v1()
+        >>> model.calc_waterdepth_totalarea_v1()
         >>> factors.waterdepth
         waterdepth(4.0)
-        >>> factors.wettedarea
-        wettedarea(18.0)
+        >>> factors.totalarea
+        totalarea(18.0)
     """
 
-    SUBMETHODS = (Calc_WaterDepth_WettedArea_CrossSectionModel_V2,)
+    SUBMETHODS = (Calc_WaterDepth_TotalArea_CrossSectionModel_V2,)
     REQUIREDSEQUENCES = (sw1d_factors.WaterLevel,)
-    RESULTSEQUENCES = (sw1d_factors.WaterDepth, sw1d_factors.WettedArea)
+    RESULTSEQUENCES = (sw1d_factors.WaterDepth, sw1d_factors.TotalArea)
 
     @staticmethod
     def __call__(model: modeltools.Model, /) -> None:
         if model.crosssection_typeid == 2:
-            model.calc_waterdepth_wettedarea_crosssectionmodel_v2(
+            model.calc_waterdepth_totalarea_crosssectionmodel_v2(
                 cast(routinginterfaces.CrossSectionModel_V2, model.crosssection)
             )
 
@@ -2542,7 +2545,7 @@ class Determine_MaxTimeStep_V2(modeltools.AutoMethod):
     SUBMETHODS = (
         Calc_WaterLevelDownstream_V1,
         Calc_WaterLevel_V2,
-        Calc_WaterDepth_WettedArea_V1,
+        Calc_WaterDepth_TotalArea_V1,
         Calc_MaxTimeStep_V2,
     )
     CONTROLPARAMETERS = (sw1d_control.LengthDownstream, sw1d_control.TimeStepFactor)
@@ -2551,7 +2554,7 @@ class Determine_MaxTimeStep_V2(modeltools.AutoMethod):
         sw1d_factors.WaterLevelDownstream,
         sw1d_factors.WaterLevel,
         sw1d_factors.WaterDepth,
-        sw1d_factors.WettedArea,
+        sw1d_factors.TotalArea,
         sw1d_factors.MaxTimeStep,
     )
 
@@ -2582,7 +2585,7 @@ class Determine_MaxTimeStep_V4(modeltools.AutoMethod):
     SUBMETHODS = (
         Calc_WaterLevelUpstream_V1,
         Calc_WaterLevel_V3,
-        Calc_WaterDepth_WettedArea_V1,
+        Calc_WaterDepth_TotalArea_V1,
         Calc_MaxTimeStep_V4,
     )
     CONTROLPARAMETERS = (sw1d_control.LengthUpstream, sw1d_control.TimeStepFactor)
@@ -2591,7 +2594,7 @@ class Determine_MaxTimeStep_V4(modeltools.AutoMethod):
         sw1d_factors.WaterLevelUpstream,
         sw1d_factors.WaterLevel,
         sw1d_factors.WaterDepth,
-        sw1d_factors.WettedArea,
+        sw1d_factors.TotalArea,
         sw1d_factors.MaxTimeStep,
     )
 
@@ -2625,7 +2628,7 @@ class Determine_MaxTimeStep_V6(modeltools.AutoMethod):
         Calc_WaterLevelUpstream_V1,
         Calc_WaterLevelDownstream_V1,
         Calc_WaterLevel_V1,
-        Calc_WaterDepth_WettedArea_V1,
+        Calc_WaterDepth_TotalArea_V1,
         Calc_MaxTimeStep_V6,
     )
     CONTROLPARAMETERS = (sw1d_control.TimeStepFactor,)
@@ -2636,7 +2639,7 @@ class Determine_MaxTimeStep_V6(modeltools.AutoMethod):
         sw1d_factors.WaterLevelUpstream,
         sw1d_factors.WaterLevel,
         sw1d_factors.WaterDepth,
-        sw1d_factors.WettedArea,
+        sw1d_factors.TotalArea,
         sw1d_factors.MaxTimeStep,
     )
 
@@ -3124,8 +3127,8 @@ class Model(modeltools.SubstepModel):
         Calc_WaterLevel_V4,
         Calc_WaterDepth_WaterLevel_CrossSectionModel_V2,
         Calc_WaterDepth_WaterLevel_V1,
-        Calc_WaterDepth_WettedArea_CrossSectionModel_V2,
-        Calc_WaterDepth_WettedArea_V1,
+        Calc_WaterDepth_TotalArea_CrossSectionModel_V2,
+        Calc_WaterDepth_TotalArea_V1,
         Calc_WaterDepth_WettedArea_WettedPerimeter_CrossSectionModel_V2,
         Calc_WaterDepth_WettedArea_WettedPerimeter_V1,
         Calc_DischargeUpstream_V1,

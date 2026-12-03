@@ -247,7 +247,7 @@ class Calc_MaxTimeStep_V2(modeltools.Method):
 
     Basic equation:
       :math:`MaxTimeStep = TimeStepFactor \cdot
-      \frac{1000 \cdot LengthDownstream}{5 / 3 \cdot |Inflow| \cdot WettedArea}`
+      \frac{1000 \cdot LengthDownstream}{5 / 3 \cdot |Inflow| / WettedArea}`
 
     Examples:
 
@@ -366,7 +366,7 @@ class Calc_MaxTimeStep_V4(modeltools.Method):
 
     Basic equation:
       :math:`MaxTimeStep = TimeStepFactor \cdot
-      \frac{1000 \cdot LengthUpstream}{5 / 3 \cdot |Outflow| \cdot WettedArea}`
+      \frac{1000 \cdot LengthUpstream}{5 / 3 \cdot |Outflow| / WettedArea}`
 
     Examples:
 
@@ -542,7 +542,7 @@ class Calc_MaxTimeStep_V6(modeltools.Method):
 
     Basic equation:
       :math:`MaxTimeStep = TimeStepFactor \cdot
-      \frac{1000 \cdot LengthMin}{5 / 3 \cdot |Discharge| \cdot WettedArea}`
+      \frac{1000 \cdot LengthMin}{5 / 3 \cdot |Discharge| / WettedArea}`
 
     Examples:
 
@@ -556,14 +556,14 @@ class Calc_MaxTimeStep_V6(modeltools.Method):
         >>> factors.maxtimestep
         maxtimestep(500.0)
 
-        For zero outflow values, the computation time step needs no restriction:
+        For zero discharge values, the computation time step needs no restriction:
 
         >>> states.discharge = 0.0
         >>> model.calc_maxtimestep_v6()
         >>> factors.maxtimestep
         maxtimestep(inf)
 
-        To prevent zero division, |Calc_MaxTimeStep_V4| also sets the maximum time step
+        To prevent zero division, |Calc_MaxTimeStep_V6| also sets the maximum time step
         to infinity if there is no wetted area:
 
         >>> states.discharge = 6.0

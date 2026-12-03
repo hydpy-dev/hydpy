@@ -11,13 +11,13 @@ from hydpy.models.wq import wq_variables
 
 
 class NmbTrapezes(parametertools.NmbParameter):
-    """Number of trapeziums defining the cross section [-]."""
+    """Number of trapeziums defining the cross-section [-]."""
 
     SPAN = (1, None)
 
 
 class NmbWidths(parametertools.NmbParameter):
-    """Number of widths that define the cross section [-]."""
+    """Number of widths that define the cross-section [-]."""
 
     SPAN = (1, None)
 
@@ -47,7 +47,7 @@ class NmbWidths(parametertools.NmbParameter):
 
 
 class NmbSectors(parametertools.NmbParameter):
-    """Number of the separately calculated sectors of the cross section [-]."""
+    """Number of the separately calculated sectors of the cross-section [-]."""
 
     SPAN = (1, None)
 
@@ -78,7 +78,7 @@ valid.
 
 
 class Heights(wq_variables.MixinWidths, parametertools.SortedParameter):
-    """The measurement heights of the widths defining the cross section [m].
+    """The measurement heights of the widths defining the cross-section [m].
 
     If water levels are essential, we encourage using the sea level as a reference.  If
     not (as for common hydrological routing approaches), one could also set the lowest
@@ -87,7 +87,7 @@ class Heights(wq_variables.MixinWidths, parametertools.SortedParameter):
 
 
 class FlowWidths(wq_variables.MixinWidths, parametertools.SortedParameter):
-    """The widths of those subareas of the cross section involved in water routing
+    """The widths of those subareas of the cross-section involved in water routing
     [m]."""
 
     SPAN = (0.0, None)
@@ -114,7 +114,7 @@ class FlowWidths(wq_variables.MixinWidths, parametertools.SortedParameter):
 
 
 class TotalWidths(wq_variables.MixinWidths, parametertools.SortedParameter):
-    """The widths of the total cross section [m]."""
+    """The widths of the total cross-section [m]."""
 
     SPAN = (0.0, None)
 
@@ -140,7 +140,7 @@ class TotalWidths(wq_variables.MixinWidths, parametertools.SortedParameter):
 
 
 class FlowAreas(wq_variables.MixinWidths, parametertools.SortedParameter):
-    """The wetted areas of the cross section involved in water routing [m²]."""
+    """The wetted areas of the cross-section involved in water routing [m²]."""
 
     SPAN = (0.0, None)
 
@@ -184,7 +184,7 @@ class FlowAreas(wq_variables.MixinWidths, parametertools.SortedParameter):
 
 
 class TotalAreas(wq_variables.MixinWidths, parametertools.SortedParameter):
-    """The wetted areas of the total cross section [m]."""
+    """The wetted areas of the total cross-section [m²]."""
 
     SPAN = (0.0, None)
 
@@ -228,7 +228,7 @@ class TotalAreas(wq_variables.MixinWidths, parametertools.SortedParameter):
 
 
 class FlowPerimeters(wq_variables.MixinWidths, parametertools.SortedParameter):
-    """The wetted perimeters of the cross section involved in water routing [m]."""
+    """The wetted perimeters of the cross-section involved in water routing [m]."""
 
     SPAN = (0.0, None)
 
@@ -255,7 +255,7 @@ class FlowPerimeters(wq_variables.MixinWidths, parametertools.SortedParameter):
 
 
 class FlowPerimeterDerivatives(wq_variables.MixinWidths, parametertools.Parameter):
-    """Changes in the wetted perimeters of subareas of the cross section involved in
+    """Changes in the wetted perimeters of subareas of the cross-section involved in
     water routing with respect to water-level increases [-]."""
 
     NDIM: Final[Literal[1]] = 1

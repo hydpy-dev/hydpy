@@ -101,7 +101,7 @@ class SlopeWidths(wq_variables.MixinTrapezes, parametertools.Parameter):
 
 
 class TrapezeAreas(wq_variables.MixinTrapezes, parametertools.Parameter):
-    """The individual area of each trapezium [m].
+    """The individual area of each trapezium [m²].
 
     The highest trapezium has no upper neighbour and is thus infinitely large.
     """
@@ -165,7 +165,7 @@ class PerimeterDerivatives(wq_variables.MixinTrapezes, parametertools.Parameter)
 
 
 class TotalAreasFromWidths(wq_variables.MixinWidths, parametertools.Parameter):
-    """The wetted area of the total cross section below each height [m²]."""
+    """The wetted area of the total cross-section below each height [m²]."""
 
     NDIM: Final[Literal[1]] = 1
     TYPE: Final = float
@@ -197,13 +197,13 @@ class TotalAreasFromWidths(wq_variables.MixinWidths, parametertools.Parameter):
 
 
 class SideSlopesFromWidths(wq_variables.MixinWidths, parametertools.Parameter):
-    """The average side slope of the total cross section within each height interval
+    """The average side slope of the total cross-section within each height interval
     [-].
 
     The values are directly comparable to those of parameter |SideSlopes|, which
     means each one equals half of the total width change per height increase.  The
     side slope of a height interval with zero height (multiple widths for the same
-    height) is infinite.  Above the highest height, the cross section's outlines are
+    height) is infinite.  Above the highest height, the cross-section's outlines are
     vertically oriented, so the last side slope is zero.
     """
 
@@ -255,7 +255,7 @@ class _SectorWidths(wq_variables.MixinSectorsAndWidths, parametertools.Parameter
 
 
 class SectorFlowWidths(_SectorWidths):
-    """The sector-specific widths of those subareas of the cross section involved in
+    """The sector-specific widths of those subareas of the cross-section involved in
     water routing [m]."""
 
     CONTROLPARAMETERS = (
@@ -288,7 +288,7 @@ class SectorFlowWidths(_SectorWidths):
 
 
 class SectorTotalWidths(_SectorWidths):
-    """The sector-specific widths of the total cross section [m]."""
+    """The sector-specific widths of the total cross-section [m]."""
 
     CONTROLPARAMETERS = (
         wq_control.NmbSectors,
@@ -333,7 +333,7 @@ class _SectorAreasFromWidths(
 
 
 class SectorFlowAreasFromWidths(_SectorAreasFromWidths):
-    """The sector-specific wetted areas of those subareas of the cross section
+    """The sector-specific wetted areas of those subareas of the cross-section
     involved in water routing [m²]."""
 
     TYPE: Final = float
@@ -370,7 +370,7 @@ class SectorFlowAreasFromWidths(_SectorAreasFromWidths):
 
 
 class SectorTotalAreasFromWidths(_SectorAreasFromWidths):
-    """The sector-specific wetted areas of the total cross section [m²]."""
+    """The sector-specific wetted areas of the total cross-section [m²]."""
 
     TYPE: Final = float
     SPAN = (0.0, None)
@@ -428,7 +428,7 @@ class _SectorAreasFromTable(
 
 
 class SectorFlowAreasFromTable(_SectorAreasFromTable):
-    """The sector-specific wetted areas of those subareas of the cross section involved
+    """The sector-specific wetted areas of those subareas of the cross-section involved
     in water routing [m²]."""
 
     TYPE: Final = float
@@ -443,7 +443,7 @@ class SectorFlowAreasFromTable(_SectorAreasFromTable):
     )
 
     def update(self) -> None:
-        """Divide the routing-relevant wetted areas of the complete cross section into
+        """Divide the routing-relevant wetted areas of the complete cross-section into
         the individual sections.
 
         We perform the following test calculation using geometric input data, assuming
@@ -476,7 +476,7 @@ class SectorFlowAreasFromTable(_SectorAreasFromTable):
 
 
 class SectorTotalAreasFromTable(_SectorAreasFromTable):
-    """The sector-specific wetted areas of the total cross section [m²]."""
+    """The sector-specific wetted areas of the total cross-section [m²]."""
 
     TYPE: Final = float
 
@@ -490,7 +490,7 @@ class SectorTotalAreasFromTable(_SectorAreasFromTable):
     )
 
     def update(self) -> None:
-        """Divide the total wetted areas of the complete cross section into the
+        """Divide the total wetted areas of the complete cross-section into the
         individual sections.
 
         We perform the following test calculation using geometric input data, assuming
@@ -688,7 +688,7 @@ class TotalAreaAdjustments(_AreaAdjustments):
 class SectorFlowPerimetersFromWidths(
     wq_variables.MixinSectorsAndWidths, parametertools.Parameter
 ):
-    """The sector-specific wetted perimeters of those subareas of the cross section
+    """The sector-specific wetted perimeters of those subareas of the cross-section
     involved in water routing [m]."""
 
     TYPE: Final = float
@@ -738,7 +738,7 @@ class SectorFlowPerimetersFromWidths(
 class SectorFlowPerimetersFromTable(
     wq_variables.MixinSectorsAndWidths, parametertools.Parameter
 ):
-    """The sector-specific wetted perimeters of those subareas of the cross section
+    """The sector-specific wetted perimeters of those subareas of the cross-section
     involved in water routing [m]."""
 
     TYPE: Final = float
@@ -754,7 +754,7 @@ class SectorFlowPerimetersFromTable(
     )
 
     def update(self) -> None:
-        """Divide the total wetted perimeters of the complete cross section into the
+        """Divide the total wetted perimeters of the complete cross-section into the
         individual sections.
 
         >>> from hydpy.models.wq import *
@@ -800,8 +800,9 @@ class SectorFlowPerimetersFromTable(
 class SectorFlowPerimeterDerivativesFromWidths(
     wq_variables.MixinSectorsAndWidths, parametertools.Parameter
 ):
-    """Sector-specific changes in the wetted perimeters of the subareas of the cross
-    section involved in water routing with respect to water-level increases [m]."""
+    """Sector-specific changes in the wetted perimeters of the subareas of the
+    cross-section involved in water routing with respect to water-level increases
+    [m]."""
 
     TYPE: Final = float
     SPAN = (0.0, None)
@@ -853,8 +854,9 @@ class SectorFlowPerimeterDerivativesFromWidths(
 class SectorFlowPerimeterDerivativesFromTable(
     wq_variables.MixinSectorsAndWidths, parametertools.Parameter
 ):
-    """Sector-specific changes in the wetted perimeters of the subareas of the cross
-    section involved in water routing with respect to water-level increases [m]."""
+    """Sector-specific changes in the wetted perimeters of the subareas of the
+    cross-section involved in water routing with respect to water-level increases
+    [m]."""
 
     TYPE: Final = float
     SPAN = (0.0, None)

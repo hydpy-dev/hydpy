@@ -16,7 +16,7 @@ provide data from cross-section measurements without accuracy loss.  However, pl
 note that |wq_table_strickler| does not know the real geometry.  Hence, its
 interpolation results can be more or less inconsistent for different geometrical
 properties, depending on the vertical distance between subsequent measurements and how
-much the real cross section deviates from the simple trapezoidal shape.  Inconsistent
+much the real cross-section deviates from the simple trapezoidal shape.  Inconsistent
 input data is likely to increase this interpolation uncertainty as well.  It depends on
 the selected routing model how much these problems actually affect simulation results.
 As a rule of thumb, simple methods which only query basic information from

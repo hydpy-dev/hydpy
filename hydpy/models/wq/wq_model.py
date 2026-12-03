@@ -349,7 +349,7 @@ class Calc_WaterDepth_V4(modeltools.Method):
         One can understand |Calc_WaterDepth_V4| as an inverse method of the combination
         of method |Calc_TotalAreas_V1| with method |Calc_TotalArea_V1|.  The former
         calculates sector-specific total areas, and the latter sums them up.  This sum
-        depends only on the total widths of the whole cross section, not on its
+        depends only on the total widths of the whole cross-section, not on its
         separation into sectors.  Hence, |Calc_WaterDepth_V4| can ignore the sectors,
         and the following convenience function allows the creation of examples that are
         directly comparable to those on method |Calc_TotalAreas_V1|:
@@ -771,8 +771,8 @@ class Calc_WettedAreas_V1(modeltools.Method):
 
 
 class Calc_FlowAreas_V1(modeltools.Method):
-    r"""Calculate the sector-specific wetted areas of those subareas of the cross
-    section involved in water routing.
+    r"""Calculate the sector-specific wetted areas of those subareas of the
+    cross-section involved in water routing.
 
     Basic equation:
       .. math::
@@ -852,8 +852,8 @@ class Calc_FlowAreas_V1(modeltools.Method):
 
 
 class Calc_FlowAreas_V2(modeltools.Method):
-    r"""Calculate the sector-specific wetted areas of those subareas of the cross
-    section involved in water routing.
+    r"""Calculate the sector-specific wetted areas of those subareas of the
+    cross-section involved in water routing.
 
     Basic equation:
       .. math::
@@ -990,7 +990,7 @@ class Calc_FlowAreas_V2(modeltools.Method):
 
 
 class Calc_TotalAreas_V1(modeltools.Method):
-    r"""Calculate the sector-specific wetted areas of the total cross section.
+    r"""Calculate the sector-specific wetted areas of the total cross-section.
 
     Basic equation:
       .. math::
@@ -1057,7 +1057,7 @@ class Calc_TotalAreas_V1(modeltools.Method):
 
 
 class Calc_TotalAreas_V2(modeltools.Method):
-    r"""Calculate the sector-specific wetted areas of the total cross section.
+    r"""Calculate the sector-specific wetted areas of the total cross-section.
 
     Basic equation:
       .. math::
@@ -1424,7 +1424,7 @@ class Calc_WettedPerimeters_V1(modeltools.Method):
 
 class Calc_FlowPerimeters_V1(modeltools.Method):
     r"""Interpolate the sector-specific wetted perimeters of those subareas of the
-    cross section involved in water routing.
+    cross-section involved in water routing.
 
     Basic equations:
       .. math::
@@ -1497,7 +1497,7 @@ class Calc_FlowPerimeters_V1(modeltools.Method):
 
 class Calc_FlowPerimeters_V2(modeltools.Method):
     r"""Interpolate the sector-specific wetted perimeters of those subareas of the
-    cross section involved in water routing.
+    cross-section involved in water routing.
 
     Basic equations:
       .. math::
@@ -1768,7 +1768,7 @@ class Calc_WettedPerimeterDerivatives_V1(modeltools.Method):
 
 class Calc_FlowPerimeterDerivatives_V1(modeltools.Method):
     """Adopt the sector-specific wetted perimeter derivatives of the subareas of the
-    cross section involved in water routing.
+    cross-section involved in water routing.
 
     Basic equations:
       .. math::
@@ -1829,7 +1829,7 @@ class Calc_FlowPerimeterDerivatives_V1(modeltools.Method):
 
 class Calc_FlowPerimeterDerivatives_V2(modeltools.Method):
     """Adopt the sector-specific wetted perimeter derivatives of the subareas of the
-    cross section involved in water routing.
+    cross-section involved in water routing.
 
     Basic equations:
       .. math::
@@ -2056,7 +2056,7 @@ class Calc_SurfaceWidth_V1(modeltools.Method):
 
 
 class Calc_FlowWidths_V1(modeltools.Method):
-    r"""Interpolate the sector-specific widths of those subareas of the cross section
+    r"""Interpolate the sector-specific widths of those subareas of the cross-section
     involved in water routing.
 
     Basic equation:
@@ -2124,7 +2124,7 @@ class Calc_FlowWidths_V1(modeltools.Method):
 
 
 class Calc_TotalWidths_V1(modeltools.Method):
-    r"""Interpolate the sector-specific widths of the total cross section.
+    r"""Interpolate the sector-specific widths of the total cross-section.
 
     Basic equation:
       .. math::
@@ -2522,7 +2522,7 @@ class Calc_DischargeDerivatives_V1(modeltools.Method):
 
 
 class Calc_DischargeDerivatives_V2(modeltools.Method):
-    r"""Calculate the discharge change for each cross section-sector with respect to a
+    r"""Calculate the discharge change for each cross-section sector with respect to a
     water level increase.
 
     Basic equation:

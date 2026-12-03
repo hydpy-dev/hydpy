@@ -322,7 +322,7 @@ providing additional variables based on the Manning-Strickler equation.  |wq_wid
 similar to |wq_trapeze| in the same way as |wq_widths_strickler| and
 |wq_table_strickler| are similar to |wq_trapeze_strickler|, but they are all a little
 more flexible (at the cost of being a little more complicated) and offer the additional
-feature of differentiating those parts of a cross section that are relevantly involved
+feature of differentiating those parts of a cross-section that are relevantly involved
 in water routing from those that are not but still provide additional storage capacity
 (for example, between groynes).  |wq_walrus|, however, determines a subbasin's
 discharge over a weir into a stream network in agreement with the WALRUS model

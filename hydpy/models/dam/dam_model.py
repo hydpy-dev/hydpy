@@ -1597,7 +1597,7 @@ class Calc_RemoteDemand_V1(modeltools.Method):
 
 class Calc_RemoteFailure_V1(modeltools.Method):
     r"""Estimate the shortfall of actual discharge under the required discharge
-    of a cross section far downstream.
+    of a cross-section far downstream.
 
     Basic equation:
       :math:`RemoteFailure =
@@ -1624,8 +1624,8 @@ class Calc_RemoteFailure_V1(modeltools.Method):
         ...                        toy_04_1_12=2.0, toy_10_31_12=2.0)
         >>> derived.toy.update()
 
-        Let it be supposed that the actual discharge at the remote
-        cross section droped from 2 m³/s to 0  m³/s over the last three days:
+        Let it be supposed that the actual discharge at the remote cross-section
+        dropped from 2 m³/s to 0  m³/s over the last three days:
 
         >>> logs.loggedtotalremotedischarge(0.0, 1.0, 2.0)
 
@@ -1669,8 +1669,8 @@ class Calc_RemoteFailure_V1(modeltools.Method):
 
 
 class Calc_RequiredRemoteRelease_V1(modeltools.Method):
-    r"""Guess the required release necessary to not fall below the threshold
-    value at a cross section far downstream with a certain level of certainty.
+    r"""Guess the required release necessary to not fall below the threshold value at a
+    cross-section far downstream with a certain level of certainty.
 
     Used auxiliary method:
       |smooth_logistic1|
@@ -1699,8 +1699,8 @@ class Calc_RequiredRemoteRelease_V1(modeltools.Method):
         ...                       toy_04_1_12=1.0, toy_10_31_12=1.0)
         >>> derived.remotedischargesmoothpar.update()
 
-        Assume the actual demand at the cross section downsstream has actually
-        been estimated to be 2 m³/s:
+        Assume the actual demand at the cross-section downsstream has actually been
+        estimated to be 2 m³/s:
 
         >>> fluxes.remotedemand = 2.0
 
@@ -1854,9 +1854,8 @@ class Calc_RequiredRelease_V1(modeltools.Method):
         >>> parameterstep()
         >>> derived.toy.update()
 
-        Define a minimum discharge value for a cross section immediately
-        downstream of 4 m³/s for the summer months and of 0 m³/s for the
-        winter months:
+        Define a minimum discharge value for a cross-section immediately downstream of
+        4 m³/s for the summer months and of 0 m³/s for the winter months:
 
         >>> neardischargeminimumthreshold(toy_11_1_12=0.0, toy_03_31_12=0.0,
         ...                               toy_04_1_12=4.0, toy_10_31_12=4.0)
@@ -1868,9 +1867,9 @@ class Calc_RequiredRelease_V1(modeltools.Method):
         ...                               toy_04_1_12=1.0, toy_10_31_12=1.0)
         >>> derived.neardischargeminimumsmoothpar2.update()
 
-        Prepare a test function, that calculates the required total discharge
-        based on the parameter values defined above and for a required value
-        for a cross section far downstream ranging from 0 m³/s to 8 m³/s:
+        Prepare a test function, that calculates the required total discharge based on
+        the parameter values defined above and for a required value for a cross-section
+        far downstream ranging from 0 m³/s to 8 m³/s:
 
         >>> from hydpy import UnitTest
         >>> test = UnitTest(model, model.calc_requiredrelease_v1,
@@ -1960,9 +1959,8 @@ class Calc_RequiredRelease_V2(modeltools.Method):
         >>> parameterstep()
         >>> derived.toy.update()
 
-        Define a minimum discharge value for a cross section immediately
-        downstream of 4 m³/s for the summer months and of 0 m³/s for the
-        winter months:
+        Define a minimum discharge value for a cross-section immediately downstream of
+        4 m³/s for the summer months and of 0 m³/s for the winter months:
 
         >>> neardischargeminimumthreshold(toy_11_1_12=0.0, toy_03_31_12=0.0,
         ...                               toy_04_1_12=4.0, toy_10_31_12=4.0)
@@ -2300,9 +2298,8 @@ class Calc_TargetedRelease_V1(modeltools.Method):
 
         >>> restricttargetedrelease(True)
 
-        Define a minimum discharge value for a cross section immediately
-        downstream of 6 m³/s for the summer months and of 4 m³/s for the
-        winter months:
+        Define a minimum discharge value for a cross-section immediately downstream of
+        6 m³/s for the summer months and of 4 m³/s for the winter months:
 
         >>> neardischargeminimumthreshold(toy_11_1_12=6.0, toy_03_31_12=6.0,
         ...                               toy_04_1_12=4.0, toy_10_31_12=4.0)
@@ -6366,7 +6363,7 @@ class Pass_RequiredRemoteSupply_V1(modeltools.Method):
 
 
 class Update_LoggedOutflow_V1(modeltools.Method):
-    """Log a new entry of discharge at a cross section far downstream.
+    """Log a new entry of discharge at a cross-section far downstream.
 
     Example:
 

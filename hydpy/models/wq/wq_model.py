@@ -3872,6 +3872,49 @@ class Get_WettedArea_V2(modeltools.Method):
         return fac.totalarea
 
 
+class Get_TotalArea_V1(modeltools.Method):
+    """Get the total wetted area in m², assuming the whole cross-section is involved
+    in water routing.
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> factors.wettedarea = 2.0
+        >>> model.get_totalarea_v1()
+        2.0
+    """
+
+    REQUIREDSEQUENCES = (wq_factors.WettedArea,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, /) -> float:
+        fac = model.sequences.factors.fastaccess
+
+        return fac.wettedarea
+
+
+class Get_TotalArea_V2(modeltools.Method):
+    """Get the total wetted area in m².
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> factors.totalarea = 2.0
+        >>> model.get_totalarea_v2()
+        2.0
+    """
+
+    REQUIREDSEQUENCES = (wq_factors.TotalArea,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, /) -> float:
+        fac = model.sequences.factors.fastaccess
+
+        return fac.totalarea
+
+
 class Get_FlowArea_V1(modeltools.Method):
     """Get the flow area in m², assuming the whole wetted area is involved in water
     routing.
@@ -4076,6 +4119,8 @@ class Model(modeltools.AdHocModel, modeltools.SubmodelInterface):
         Get_WaterLevel_V1,
         Get_WettedArea_V1,
         Get_WettedArea_V2,
+        Get_TotalArea_V1,
+        Get_TotalArea_V2,
         Get_FlowArea_V1,
         Get_FlowArea_V2,
         Get_FlowPerimeter_V1,

@@ -54,10 +54,11 @@ class CrossSectionModel_V2(modeltools.SubmodelInterface, abc.ABC):
 
     Some submodels distinguish between those parts of a cross-section that are
     actively involved in water routing and those that only provide storage volume.
-    Method |CrossSectionModel_V2.use_wettedarea| expects the wetted area of the total
+    Methods |CrossSectionModel_V2.use_wettedarea| and
+    |CrossSectionModel_V2.get_totalarea| refer to the wetted area of the total
     cross-section (relevant for storing water), while methods
     |CrossSectionModel_V2.get_flowarea| and |CrossSectionModel_V2.get_flowperimeter|
-    return the flow area and the flow perimeter, i.e. the wetted area and the wetted
+    refer to the flow area and the flow perimeter, i.e. the wetted area and the wetted
     perimeter of only those parts involved in water routing (relevant, for example,
     for calculating friction losses).  For submodels without this distinction, both
     interpretations coincide.
@@ -90,6 +91,10 @@ class CrossSectionModel_V2(modeltools.SubmodelInterface, abc.ABC):
     @modeltools.abstractmodelmethod
     def get_waterlevel(self) -> float:
         """Get the water level in m."""
+
+    @modeltools.abstractmodelmethod
+    def get_totalarea(self) -> float:
+        """Get the wetted area of the total cross-section in m²."""
 
     @modeltools.abstractmodelmethod
     def get_flowarea(self) -> float:

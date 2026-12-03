@@ -3852,7 +3852,7 @@ class Get_WettedArea_V1(modeltools.Method):
 
 
 class Get_WettedArea_V2(modeltools.Method):
-    """Get the wetted area in m².
+    """Get the total wetted area in m².
 
     Example:
 
@@ -3872,16 +3872,38 @@ class Get_WettedArea_V2(modeltools.Method):
         return fac.totalarea
 
 
-class Get_WettedArea_V3(modeltools.Method):
-    """Get the wetted area of those subareas of the cross section involved in water
-    routing in m².
+class Get_FlowArea_V1(modeltools.Method):
+    """Get the flow area in m², assuming the whole wetted area is involved in water
+    routing.
+
+    Example:
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> factors.wettedarea = 2.0
+        >>> model.get_flowarea_v1()
+        2.0
+    """
+
+    REQUIREDSEQUENCES = (wq_factors.WettedArea,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, /) -> float:
+        fac = model.sequences.factors.fastaccess
+
+        return fac.wettedarea
+
+
+class Get_FlowArea_V2(modeltools.Method):
+    """Get the flow area (the wetted area of those subareas of the cross-section
+    involved in water routing) in m².
 
     Example:
 
         >>> from hydpy.models.wq import *
         >>> parameterstep()
         >>> factors.flowarea = 2.0
-        >>> model.get_wettedarea_v3()
+        >>> model.get_flowarea_v2()
         2.0
     """
 
@@ -3894,15 +3916,16 @@ class Get_WettedArea_V3(modeltools.Method):
         return fac.flowarea
 
 
-class Get_WettedPerimeter_V1(modeltools.Method):
-    """Get the wetted perimeter in m.
+class Get_FlowPerimeter_V1(modeltools.Method):
+    """Get the flow perimeter in m, assuming the whole wetted perimeter is involved in
+    water routing.
 
     Example:
 
         >>> from hydpy.models.wq import *
         >>> parameterstep()
         >>> factors.wettedperimeter = 2.0
-        >>> model.get_wettedperimeter_v1()
+        >>> model.get_flowperimeter_v1()
         2.0
     """
 
@@ -3915,16 +3938,16 @@ class Get_WettedPerimeter_V1(modeltools.Method):
         return fac.wettedperimeter
 
 
-class Get_WettedPerimeter_V2(modeltools.Method):
-    """Get the wetted perimeter of those subareas of the cross section involved in
-    water routing in m.
+class Get_FlowPerimeter_V2(modeltools.Method):
+    """Get the flow perimeter (the wetted perimeter of those subareas of the
+    cross-section involved in water routing) in m.
 
     Example:
 
         >>> from hydpy.models.wq import *
         >>> parameterstep()
         >>> factors.flowperimeter = 2.0
-        >>> model.get_wettedperimeter_v2()
+        >>> model.get_flowperimeter_v2()
         2.0
     """
 
@@ -4053,9 +4076,10 @@ class Model(modeltools.AdHocModel, modeltools.SubmodelInterface):
         Get_WaterLevel_V1,
         Get_WettedArea_V1,
         Get_WettedArea_V2,
-        Get_WettedArea_V3,
-        Get_WettedPerimeter_V1,
-        Get_WettedPerimeter_V2,
+        Get_FlowArea_V1,
+        Get_FlowArea_V2,
+        Get_FlowPerimeter_V1,
+        Get_FlowPerimeter_V2,
         Get_SurfaceWidth_V1,
         Get_SurfaceWidth_V2,
         Get_Discharge_V1,

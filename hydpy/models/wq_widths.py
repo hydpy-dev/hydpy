@@ -13,8 +13,8 @@ the individual parameter values translate into actual geometries.
 Like |wq_widths_strickler|, |wq_widths| distinguishes between parts of a cross-section
 involved in water routing and those that only provide storage volume.  It interprets a
 given wetted area as the wetted area of the total cross-section, which is relevant for
-storing water.  In contrast, the wetted area and wetted perimeter it returns refer only
-to the subareas involved in water routing, which are relevant, for example, for
+storing water.  In contrast, the flow area and flow perimeter it returns refer only to
+the subareas involved in water routing, which are relevant, for example, for
 calculating friction losses.  If the flow widths and total widths are identical, the
 two interpretations coincide.
 
@@ -26,7 +26,7 @@ Integration tests
 |wq_widths| is not a stand-alone model.  Hence, we test it as a sub-submodel of the
 application model |sw1d_channel|, which needs both ways of calculation: its storage
 submodels determine water depths from wetted areas, and its routing submodels determine
-wetted areas and perimeters from water levels.  The first example reproduces results of
+flow areas and perimeters from water levels.  The first example reproduces results of
 the |sw1d_channel| documentation, which relies on |wq_trapeze|, to confirm that
 |wq_widths| works as expected for equivalent geometries.  The subsequent examples deal
 with geometries |wq_trapeze| does not support.
@@ -403,8 +403,8 @@ class Model(wq_model.WidthsModel, routinginterfaces.CrossSectionModel_V2):
         wq_model.Use_WettedArea_V2,
         wq_model.Get_WaterDepth_V1,
         wq_model.Get_WaterLevel_V1,
-        wq_model.Get_WettedArea_V3,
-        wq_model.Get_WettedPerimeter_V2,
+        wq_model.Get_FlowArea_V2,
+        wq_model.Get_FlowPerimeter_V2,
     )
     ADD_METHODS = (
         wq_model.Set_WaterDepth_V1,

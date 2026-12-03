@@ -1038,7 +1038,7 @@ class Calc_WaterDepth_WettedArea_CrossSectionModel_V2(modeltools.Method):
         fac = model.sequences.factors.fastaccess
         submodel.use_waterlevel(fac.waterlevel)
         fac.waterdepth = submodel.get_waterdepth()
-        fac.wettedarea = submodel.get_wettedarea()
+        fac.wettedarea = submodel.get_flowarea()
 
 
 class Calc_WaterDepth_WettedArea_V1(modeltools.Method):
@@ -1098,8 +1098,8 @@ class Calc_WaterDepth_WettedArea_WettedPerimeter_CrossSectionModel_V2(
         fac = model.sequences.factors.fastaccess
         submodel.use_waterlevel(fac.waterlevel)
         fac.waterdepth = submodel.get_waterdepth()
-        fac.wettedarea = submodel.get_wettedarea()
-        fac.wettedperimeter = submodel.get_wettedperimeter()
+        fac.wettedarea = submodel.get_flowarea()
+        fac.wettedperimeter = submodel.get_flowperimeter()
 
 
 class Calc_WaterDepth_WettedArea_WettedPerimeter_V1(modeltools.Method):

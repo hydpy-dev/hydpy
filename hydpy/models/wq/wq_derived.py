@@ -114,7 +114,7 @@ class TrapezeAreas(wq_variables.MixinTrapezes, parametertools.Parameter):
     DERIVEDPARAMETERS = (TrapezeHeights, SlopeWidths)
 
     def update(self) -> None:
-        r"""Calculate the perimeter derivatives based on
+        r"""Calculate the areas based on
         :math:`(BottomWidths + SlopeWidths / 2) \cdot TrapezeHeights`.
 
         >>> from hydpy.models.wq import *

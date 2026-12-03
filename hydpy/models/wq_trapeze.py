@@ -139,8 +139,8 @@ class Model(wq_model.TrapezeModel, routinginterfaces.CrossSectionModel_V2):
         wq_model.Use_WettedArea_V1,
         wq_model.Get_WaterDepth_V1,
         wq_model.Get_WaterLevel_V1,
-        wq_model.Get_WettedArea_V1,
-        wq_model.Get_WettedPerimeter_V1,
+        wq_model.Get_FlowArea_V1,
+        wq_model.Get_FlowPerimeter_V1,
     )
     ADD_METHODS = (
         wq_model.Set_WaterDepth_V1,

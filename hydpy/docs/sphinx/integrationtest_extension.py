@@ -1,5 +1,6 @@
 """Sphinx extension introducing `.. integration-test::` directives."""
 
+import re
 from typing import Any, cast
 
 from docutils import nodes
@@ -8,6 +9,8 @@ from sphinx.directives.code import CodeBlock
 from sphinx.writers.html5 import HTML5Translator
 
 counter = 0
+
+_REGEX_FILENAME = re.compile(r"""test\(\s*(["'])(.+?)\1""")
 
 CODE_SHOWHIDE = """\
 <script type="text/javascript">
@@ -70,14 +73,16 @@ def visit_html(self: HTML5Translator, node: IntegrationTestNode) -> None:
     code_table = f"{code_complete[:idx0]}{code_complete[idx1:]}"
     code_table = code_table.replace("</pre></div>\n</div>\n", "</pre></div></div>")
 
-    try:
-        idx0 = code_complete.find('class="s2"')
-        filename = code_complete[idx0:].split("quot")[1][1:-1]
+    # We take the plot's filename from the raw doctest code instead of the generated
+    # HTML code to be independent of how Sphinx or Pygments escape quotation marks:
+    match = _REGEX_FILENAME.search(node.astext())
+    if match is None:
+        code_graph = ""
+    else:
+        filename = match.group(2)
         code_graph = (
             f'<a href="{filename}.html" target="_blank" ' ">Click to see the graph</a>"
         )
-    except IndexError:
-        code_graph = ""
 
     self.body[-1] = "".join(
         [

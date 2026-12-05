@@ -404,7 +404,9 @@ terminals like the Windows command line.  Regarding the XML support, five of the
 matter: |run_simulation|, |xml_validate|, |xml_replace|, |start_server|, and
 |await_server|.  The latter two functions deal with the advanced topic of letting HydPy
 act as a server that can interact with client programs like `OpenDA`_, which is beyond
-the :ref:`User Guide's <user_guide>` scope.  Hence, we will focus on |run_simulation|
+the :ref:`User Guide's <user_guide>` scope (just note that new clients should exchange
+data in the JSON format, which will be the only option in HydPy 8.0, as explained in
+the documentation on module |servertools|).  Hence, we will focus on |run_simulation|
 in the following and also give some notes on |xml_validate| and |xml_replace|.
 
 The :ref:`HydPy-H-Lahn` example project comes with three working XML files, of which

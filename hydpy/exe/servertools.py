@@ -42,11 +42,19 @@ To start the server in a new process, open a command-line tool and insert the fo
 command (see module |hyd| for general information on how to use *HydPy* via the command
 line):
 
->>> command = "hyd.py start_server 8080 HydPy-H-Lahn multiple_runs_alpha.xml"
+>>> command = ("hyd.py start_server 8080 HydPy-H-Lahn multiple_runs_alpha.xml "
+...            "dataformat=json")
 >>> from hydpy import run_subprocess, TestIO
 >>> with TestIO():
 ...     process = run_subprocess(command, blocking=False, verbose=False)
 ...     result = run_subprocess("hyd.py await_server 8080 10", verbose=False)
+
+The option `dataformat=json` lets the server exchange all data in the JSON format.
+POST requests must send a single JSON object that maps names (in most cases, the names
+of exchange items) to values, and all successful responses consist of such a JSON
+object (errors are reported via the HTTP status code and reason phrase).  Without this
+option, the server uses its original data format, which is deprecated and will be
+removed in *HydPy* 8.0 (see the documentation on class |HydPyServer| for examples).
 
 The *HydPy* server should now be running on port 8080.  You can use any HTTP client to
 check it is working.  For example, you can type the following URLs in your web browser
@@ -57,13 +65,16 @@ to get information on the types and initial values of the exchange items defined
 >>> from urllib import request
 >>> url = "http://127.0.0.1:8080/query_itemtypes"
 >>> print(str(request.urlopen(url).read(), encoding="utf-8"))
-alpha = Double0D
-dill_assl_nodes_sim_series = TimeSeries0D
+{"alpha": "Double0D", "dill_assl_nodes_sim_series": "TimeSeries0D"}
 
 >>> url = "http://127.0.0.1:8080/query_initialitemvalues"
 >>> print(str(request.urlopen(url).read(), encoding="utf-8"))
-alpha = 2.0
-dill_assl_nodes_sim_series = [nan, nan, nan, nan, nan]
+{"alpha": 2.0, "dill_assl_nodes_sim_series": [NaN, NaN, NaN, NaN, NaN]}
+
+The server writes non-finite numbers as `NaN`, `Infinity`, and `-Infinity` and accepts
+them in the same form.  Strictly speaking, these literals are not part of the JSON
+standard, but most JSON parsers (including the one of Python's |json| module) support
+them.
 
 It is generally possible to control the *HydPy* server via invoking each method with a
 separate HTTP request.  However, alternatively, one can use methods
@@ -82,10 +93,11 @@ these methods in the given order.   The arguments `firstdate_sim`, `lastdate_sim
 and `alpha` allow changing the start and end date of the simulation period and the
 value of parameter |hland_control.alpha| later:
 
+>>> import json
 >>> def set_itemvalues(id_, firstdate, lastdate, alpha):
-...     content = (f"firstdate_sim = {firstdate}\\n"
-...                f"lastdate_sim = {lastdate}\\n"
-...                f"alpha = {alpha}").encode("utf-8")
+...     content = json.dumps({"firstdate_sim": firstdate,
+...                           "lastdate_sim": lastdate,
+...                           "alpha": alpha}).encode("utf-8")
 ...     methods = ",".join(("POST_register_simulationdates",
 ...                         "POST_register_parameteritemvalues",
 ...                         "POST_register_conditionitemvalues"))
@@ -119,14 +131,9 @@ corresponding to the given `id` value:
 ...                         "GET_query_conditionitemvalues",
 ...                         "GET_query_getitemvalues"))
 ...     url = f"http://127.0.0.1:8080/execute?id={id_}&methods={methods}"
-...     data = str(request.urlopen(url).read(), encoding="utf-8")
-...     for line in data.split("\\n"):
-...         if line.startswith("alpha"):
-...             alpha = line.split("=")[1].strip()
-...         if line.startswith("dill_assl"):
-...             discharge = eval(line.split("=")[1])
-...     print(f"{alpha}: ", end="")
-...     print_vector(discharge)
+...     data = json.loads(request.urlopen(url).read())
+...     print(f"{data['alpha']}: ", end="")
+...     print_vector(data["dill_assl_nodes_sim_series"])
 
 For the sake of brevity, we also define `do_everything` for calling the other functions
 at once:
@@ -224,22 +231,26 @@ software products. See the documentation on class |HydPyServer| for further info
 
 from __future__ import annotations
 import collections
+import json
 import mimetypes
 import os
 
 # import http.server  # moved below for efficiency reasons
+import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import types
+import warnings
 
 import numpy
 
 import hydpy
 from hydpy import conf
 from hydpy import config
+from hydpy.core import exceptiontools
 from hydpy.core import hydpytools
 from hydpy.core import itemtools
 from hydpy.core import objecttools
@@ -258,8 +269,79 @@ mimetypes.inited = False
 
 
 ID = NewType("ID", str)
-ID.__doc__ = """Type for strings that identify "artificial" *HydPy* instances (from a 
+ID.__doc__ = """Type for strings that identify "artificial" *HydPy* instances (from a
 client's point of view)."""
+
+DataFormat = Literal["python", "json"]
+"""The data formats supported by the *HydPy* server for exchanging data with its
+clients."""
+
+_DEPRECATION_MESSAGE: Final = (
+    "The `python` data format of the HydPy server is deprecated.  HydPy 8.0 will only "
+    "support the `json` data format.  Start the server with the option "
+    "`dataformat=json` to switch."
+)
+
+_NONFINITE_NAMES: Final = {
+    "nan": numpy.nan,
+    "NaN": numpy.nan,
+    "inf": numpy.inf,
+    "Infinity": numpy.inf,
+}
+
+
+def _check_dataformat(dataformat: str) -> DataFormat:
+    """Check the given data format and warn about the deprecated `python` format.
+
+    >>> from hydpy.exe.servertools import _check_dataformat
+    >>> _check_dataformat("json")
+    'json'
+
+    >>> from hydpy.core.testtools import warn_later
+    >>> with warn_later():
+    ...     _check_dataformat("python")
+    'python'
+    HydPyDeprecationWarning: The `python` data format of the HydPy server is \
+deprecated.  HydPy 8.0 will only support the `json` data format.  Start the server \
+with the option `dataformat=json` to switch.
+
+    >>> _check_dataformat("xml")
+    Traceback (most recent call last):
+    ...
+    ValueError: The HydPy server supports the data formats `python` (deprecated) and \
+`json`, but `xml` is given.
+    """
+    if dataformat == "json":
+        return "json"
+    if dataformat == "python":
+        warnings.warn(_DEPRECATION_MESSAGE, exceptiontools.HydPyDeprecationWarning)
+        return "python"
+    raise ValueError(
+        f"The HydPy server supports the data formats `python` (deprecated) and "
+        f"`json`, but `{dataformat}` is given."
+    )
+
+
+def _json_default(value: object) -> object:
+    """Convert |numpy| objects (or other objects with a `tolist` method) into native
+    Python objects for JSON serialisation.
+
+    >>> import json, numpy
+    >>> from hydpy.exe.servertools import _json_default
+    >>> json.dumps({"a": numpy.array([1.0, numpy.nan]), "b": numpy.int64(1)},
+    ...            default=_json_default)
+    '{"a": [1.0, NaN], "b": 1}'
+    >>> _json_default(object())
+    Traceback (most recent call last):
+    ...
+    TypeError: Object of type `object` is not JSON serializable.
+    """
+    try:
+        return value.tolist()  # type: ignore[attr-defined]
+    except AttributeError:
+        raise TypeError(
+            f"Object of type `{type(value).__name__}` is not JSON serializable."
+        ) from None
 
 
 class ServerState:
@@ -359,11 +441,11 @@ target="fluxes.qt.series")
     inputitemvalues: dict[ID, dict[Name, Any]]
     conditionitemvalues: dict[ID, dict[Name, Any]]
     outputitemvalues: dict[ID, dict[Name, Any]]
-    getitemvalues: dict[ID, dict[Name, str]]
+    getitemvalues: dict[ID, dict[Name, float | list[Any]]]
     initialparameteritemvalues: dict[Name, Any]
     initialinputitemvalues: dict[Name, Any]
     initialconditionitemvalues: dict[Name, Any]
-    initialgetitemvalues: dict[Name, Any]
+    initialgetitemvalues: dict[Name, float | list[Any]]
     timegrids: dict[ID, timetools.Timegrid]
     init_conditions: Conditions
     inputconditiondirs: dict[ID, str]
@@ -462,7 +544,10 @@ class HydPyServer(http.server.BaseHTTPRequestHandler):
     In the main documentation on module |servertools|, we use the
     `multiple_runs_alpha.xml` file of the `HydPy-H-Lahn` project as an example.
     However, now we select the more complex XML configuration file `multiple_runs.xml`,
-    covering a higher number of cases:
+    covering a higher number of cases.  Also, we do not pass the option
+    `dataformat=json`, so the server uses its original, deprecated `python` data
+    format.  We keep these examples until *HydPy* 8.0 removes the `python` format.  The
+    last section explains how the `json` format differs:
 
     >>> from hydpy.core.testtools import prepare_full_example_1
     >>> prepare_full_example_1()
@@ -535,8 +620,9 @@ parameter item `beta` is missing.
 method `GET_query_parameteritemvalues`, the following error occurred: For the GET \
 method `query_parameteritemvalues` no query parameter `id` is given.
 
-    POST methods always expect an arbitrary number of lines, each one assigning some
-    values to some variable (in most cases, numbers to exchange items):
+    In the `python` format, POST methods always expect an arbitrary number of lines,
+    each one assigning some values to some variable (in most cases, numbers to exchange
+    items):
 
     >>> test("parameteritemvalues",
     ...      id_="a",
@@ -660,7 +746,7 @@ been extracted but cannot be further processed: `x == y`.
     of class |GetItem| for the specification of the sub names. Here, note the special
     handling for change items addressing the `global` level, for which we cannot define
     a meaningful sub name.  Method |HydPyServer.GET_query_itemsubnames| returns the
-    string `*global*` in such cases:
+    string `*global*` in such cases (in the `json` format, it returns `null`):
 
     >>> test("query_itemsubnames") # doctest: +ELLIPSIS
     alpha = *global*
@@ -803,6 +889,38 @@ parameter item `lag` is missing.
     sfcf_2 = 0.2
     sfcf_3 = 0.1
     k4 = 10.0
+
+    The `python` format accepts the non-finite numbers in Python notation (`nan`,
+    `inf`, and `-inf`) and in the notation used by the `json` format (`NaN`,
+    `Infinity`, and `-Infinity`).  Its responses always use Python notation:
+
+    >>> test("register_parameteritemvalues", id_="0",
+    ...      data=("alpha = nan\\n"
+    ...            "beta = NaN\\n"
+    ...            "lag = inf\\n"
+    ...            "damp = -Infinity\\n"
+    ...            "sfcf_1 = 0.3\\n"
+    ...            "sfcf_2 = 0.2\\n"
+    ...            "sfcf_3 = 0.1\\n"
+    ...            "k4 = 10.0\\n"))
+    <BLANKLINE>
+    >>> test("query_parameteritemvalues", id_="0")
+    alpha = nan
+    beta = nan
+    lag = inf
+    damp = -inf
+    sfcf_1 = 0.3
+    sfcf_2 = 0.2
+    sfcf_3 = 0.1
+    k4 = 10.0
+
+    The same holds for method |HydPyServer.POST_evaluate|:
+
+    >>> test("evaluate",
+    ...      data=("x = [nan, NaN, inf, -Infinity]\\n"
+    ...            "y = list(-inf for _ in range(2))"))
+    x = [nan, nan, inf, -inf]
+    y = [-inf, -inf]
 
     The condition-related methods |HydPyServer.POST_register_conditionitemvalues|,
     |HydPyServer.GET_activate_conditionitemvalues|, and
@@ -1435,6 +1553,191 @@ under the id `0`.  There is nothing registered, so far.
     <BLANKLINE>
     >>> process.kill()
     >>> _ = process.communicate()
+
+    Finally, we demonstrate the `json` data format, which will be the only option in
+    *HydPy* 8.0.  We restart the server with the option `dataformat=json`:
+
+    >>> prepare_full_example_1()
+    >>> with TestIO():
+    ...     process = run_subprocess(
+    ...         "hyd.py start_server 8080 HydPy-H-Lahn multiple_runs.xml "
+    ...         "debugging=enable dataformat=json",
+    ...         blocking=False,
+    ...         verbose=False,
+    ...     )
+    ...     result = run_subprocess("hyd.py await_server 8080 10", verbose=False)
+
+    Each response now consists of a single JSON object, which is empty if there is
+    nothing to report:
+
+    >>> url = "http://127.0.0.1:8080/status"
+    >>> print(str(request.urlopen(url).read(), encoding="utf-8"))
+    {"status": "ready"}
+    >>> url = "http://127.0.0.1:8080/evaluate"
+    >>> print(str(request.urlopen(url, data=b"").read(), encoding="utf-8"))
+    {}
+
+    For readability, we define the function `test_json`, which works like `test` but
+    converts the data to send from a |dict| into a JSON string with |json.dumps| (raw
+    strings remain unchanged) and prints each entry of the returned JSON object in a
+    separate line (with its value still in JSON notation):
+
+    >>> import json
+    >>> def test_json(name, id_=None, data=None, return_result=False):
+    ...     url = f"http://127.0.0.1:8080/{name}"
+    ...     if id_:
+    ...         url = f"{url}?id={id_}"
+    ...     if isinstance(data, dict):
+    ...         data = json.dumps(data)
+    ...     if data is not None:
+    ...         data = bytes(data, encoding="utf-8")
+    ...     result = json.loads(request.urlopen(url, data=data).read())
+    ...     if return_result:
+    ...         return result
+    ...     for key, value in result.items():
+    ...         print(f"{key}: {json.dumps(value)}")
+
+    POST methods expect a single JSON object.  Other data bodies result in error code
+    `400`:
+
+    >>> test_json("register_parameteritemvalues", id_="0", data="alpha = 1.0")
+    Traceback (most recent call last):
+    ...
+    urllib.error.HTTPError: HTTP Error 400: RuntimeError: The POST method \
+`register_parameteritemvalues` received a data body that is not valid JSON: \
+Expecting value: line 1 column 1 (char 0)
+    >>> test_json("register_parameteritemvalues", id_="0", data="[1.0, 2.0]")
+    Traceback (most recent call last):
+    ...
+    urllib.error.HTTPError: HTTP Error 400: RuntimeError: The POST method \
+`register_parameteritemvalues` received a data body that is valid JSON but does not \
+represent a JSON object.
+
+    Errors that occur before or after applying the requested method (here, decoding a
+    data body that is not UTF-8 encoded) result in error code `500`:
+
+    >>> url = "http://127.0.0.1:8080/register_parameteritemvalues?id=0"
+    >>> request.urlopen(url, data=b"\\xff")
+    Traceback (most recent call last):
+    ...
+    urllib.error.HTTPError: HTTP Error 500: UnicodeDecodeError: 'utf-8' codec can't \
+decode byte 0xff in position 0: invalid start byte
+
+    Values that are strings in the `python` format but represent lists or nothing
+    meaningful become JSON arrays or `null`.  Hence, method
+    |HydPyServer.GET_query_itemsubnames| returns `null` for all change items
+    addressing the `global` level:
+
+    >>> test_json("query_itemsubnames")  # doctest: +ELLIPSIS
+    alpha: null
+    beta: null
+    lag: null
+    damp: null
+    sfcf_1: null
+    sfcf_2: null
+    sfcf_3: ["land_lahn_kalk_0", ..., "land_lahn_kalk_13"]
+    k4: null
+    t_headwaters: ["land_dill_assl", "land_lahn_marb"]
+    ic_lahn_leun: ["land_lahn_leun"]
+    ic_lahn_marb: ["land_lahn_marb_0", ..., "land_lahn_marb_12"]
+    sm_lahn_leun: ["land_lahn_leun"]
+    sm_lahn_marb: ["land_lahn_marb_0", ..., "land_lahn_marb_12"]
+    quh: ["land_lahn_leun"]
+    swe_headwaters: ["land_dill_assl", "land_lahn_marb"]
+    land_dill_assl_factors_contriarea: "land_dill_assl"
+    land_dill_assl_fluxes_qt: "land_dill_assl"
+    land_dill_assl_fluxes_qt_series: "land_dill_assl"
+    land_dill_assl_states_sm: ["land_dill_assl_0", ..., "land_dill_assl_11"]
+    land_lahn_kalk_states_sm: ["land_lahn_kalk_0", ..., "land_lahn_kalk_13"]
+    land_lahn_leun_states_sm: ["land_lahn_leun_0", ..., "land_lahn_leun_9"]
+    land_lahn_marb_states_sm: ["land_lahn_marb_0", ..., "land_lahn_marb_12"]
+    land_lahn_kalk_states_sm_series: ["land_lahn_kalk_0", ..., "land_lahn_kalk_13"]
+    dill_assl_nodes_sim_series: "dill_assl"
+
+    Dates and other text-based information remain strings:
+
+    >>> test_json("query_initialisationtimegrid")
+    firstdate_init: "1996-01-01T00:00:00+01:00"
+    lastdate_init: "1996-01-06T00:00:00+01:00"
+    stepsize: "1d"
+
+    In contrast to the `python` format, the `json` format never rounds any values:
+
+    >>> test_json("query_initialconditionitemvalues")  # doctest: +ELLIPSIS
+    ic_lahn_leun: [1.18494...]
+    ic_lahn_marb: [0.96404..., ..., 1.46719...]
+    sm_lahn_leun: [123.0]
+    sm_lahn_marb: [110.0, 120.0, ..., 230.0]
+    quh: [10.0]
+
+    The server writes non-finite numbers as `NaN`, `Infinity`, and `-Infinity`, which
+    are not part of the JSON standard but supported by most JSON parsers (see the main
+    documentation on module |servertools|):
+
+    >>> test_json("query_initialoutputitemvalues")
+    swe_headwaters: [[NaN, NaN, NaN, NaN, NaN], [NaN, NaN, NaN, NaN, NaN]]
+
+    It accepts them in the same form:
+
+    >>> test_json("register_parameteritemvalues", id_="0",
+    ...           data={"alpha": float("nan"), "beta": float("inf"),
+    ...                 "lag": -float("inf"), "damp": 0.5, "sfcf_1": 0.3,
+    ...                 "sfcf_2": 0.2, "sfcf_3": [0.1] * 14, "k4": 10.0})
+    >>> test_json("query_parameteritemvalues", id_="0")
+    alpha: NaN
+    beta: Infinity
+    lag: -Infinity
+    damp: 0.5
+    sfcf_1: 0.3
+    sfcf_2: 0.2
+    sfcf_3: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+    k4: 10.0
+
+    Apart from the data format, everything works as explained above.  We repeat the
+    simulation run discussed above, now with JSON data:
+
+    >>> test_json("register_simulationdates", id_="0",
+    ...           data={"firstdate_sim": "1996-01-01", "lastdate_sim": "1996-01-02"})
+    >>> test_json("activate_simulationdates", id_="0")
+    >>> test_json("register_changeitemvalues", id_="0",
+    ...           data={"alpha": 1.0, "beta": 1.0, "lag": 0.0, "damp": 0.0,
+    ...                 "sfcf_1": 0.0, "sfcf_2": 0.0, "sfcf_3": 0.0, "k4": 5.0,
+    ...                 "ic_lahn_marb": 1.0, "ic_lahn_leun": 2.0,
+    ...                 "sm_lahn_marb": 50.0, "sm_lahn_leun": 100.0, "quh": 0.0,
+    ...                 "t_headwaters": [[-0.29884643], [-0.70539496]]})
+    >>> test_json("activate_changeitemvalues", id_="0")
+    >>> test_json("simulate", id_="0")
+    >>> test_json("update_getitemvalues", id_="0")
+    >>> test_json("query_getitemvalues", id_="0")  # doctest: +ELLIPSIS
+    land_dill_assl_factors_contriarea: 0.7595...
+    land_dill_assl_fluxes_qt: 5.5089...
+    ...
+    dill_assl_nodes_sim_series: [5.5089...]
+    >>> test_json("update_outputitemvalues", id_="0")
+    >>> test_json("query_outputitemvalues", id_="0")  # doctest: +ELLIPSIS
+    swe_headwaters: [[0.0742...], [0.0]]
+
+    Method |HydPyServer.GET_query_internalconditions| returns the nested internal
+    conditions as nested JSON objects with JSON arrays instead of |numpy| arrays.
+    Hence, clients can modify and return them without any further conversion:
+
+    >>> test_json("save_internalconditions", id_="0")
+    >>> conditions = test_json("query_internalconditions", id_="0",
+    ...                        return_result=True)["conditions"]
+    >>> ic = conditions["land_dill_assl"]["model"]["states"]["ic"]
+    >>> print_vector(ic[:3])
+    0.730404, 1.230404, 0.73046
+    >>> ic[:2] = 0.5, 2.0
+    >>> test_json("register_internalconditions", id_="0",
+    ...           data={"conditions": conditions})
+    >>> test_json("load_internalconditions", id_="0")
+    >>> test_json("evaluate",  # doctest: +ELLIPSIS
+    ...           data={"ic_dill_assl": f"{sequences}.states.ic"})
+    ic_dill_assl: "ic(0.5, 2.0, 0.73046,...
+
+    >>> test_json("close_server")
+    >>> process.kill()
+    >>> _ = process.communicate()
     """
 
     # pylint: disable=invalid-name
@@ -1445,7 +1748,7 @@ under the id `0`.  There is nothing registered, so far.
     extensions_map: ClassVar[dict[str, str]]
     _requesttype: Literal["GET", "POST"]
     _statuscode: Literal[200, 400, 500]
-    _inputs: dict[str, str]
+    _inputs: dict[str, Any]
     _outputs: dict[str, object]
 
     def do_GET(self) -> None:
@@ -1468,13 +1771,40 @@ under the id `0`.  There is nothing registered, so far.
             self._apply_method(method)
             self._write_output()
         except BaseException as exc:
-            if self._statuscode not in (200, 400):
+            if self._statuscode == 200:
                 self._statuscode = 500
             self.send_error(self._statuscode, f"{type(exc).__name__}: {exc}")
+
+    @property
+    def _json(self) -> bool:
+        return self.server.dataformat == "json"
 
     def _prepare_inputs(self) -> None:
         content_length = int(self.headers["Content-Length"])
         string = str(self.rfile.read(content_length), encoding="utf-8")
+        if self._json:
+            self._prepare_inputs_json(string)
+        else:
+            self._prepare_inputs_python(string)
+
+    def _prepare_inputs_json(self, string: str) -> None:
+        try:
+            inputs = json.loads(string) if string.strip() else {}
+        except ValueError as exc:
+            self._statuscode = 400
+            raise RuntimeError(
+                f"The POST method `{self._externalname}` received a data body that is "
+                f"not valid JSON: {exc}"
+            ) from None
+        if not isinstance(inputs, dict):
+            self._statuscode = 400
+            raise RuntimeError(
+                f"The POST method `{self._externalname}` received a data body that is "
+                f"valid JSON but does not represent a JSON object."
+            )
+        self._inputs = inputs
+
+    def _prepare_inputs_python(self, string: str) -> None:
         self._inputs = collections.OrderedDict()
         for line in string.split("\n"):
             try:
@@ -1532,12 +1862,29 @@ under the id `0`.  There is nothing registered, so far.
             )
 
     def _write_output(self) -> None:
-        string = "\n".join(f"{key} = {value}" for key, value in self._outputs.items())
+        if self._json:
+            string = json.dumps(self._outputs, default=_json_default)
+            contenttype = "application/json"
+        else:
+            string = "\n".join(
+                f"{key} = {value}" for key, value in self._outputs.items()
+            )
+            contenttype = "text/html"
         bstring = bytes(string, encoding="utf-8")
         self.send_response(self._statuscode)
-        self.send_header("Content-type", "text/html")
+        self.send_header("Content-type", contenttype)
+        if not self._json:
+            self.send_header("HydPy-Deprecation", _DEPRECATION_MESSAGE)
         self.end_headers()
         self.wfile.write(bstring)
+
+    def _decode(self, value: Any, names: dict[str, object] | None = None) -> Any:
+        """Convert a received value into a Python object."""
+        if self._json:
+            return value
+        if names is None:
+            return eval(value, {**globals(), **_NONFINITE_NAMES})
+        return eval(value, {**_NONFINITE_NAMES, **names})
 
     def GET_execute(self) -> None:
         """Execute an arbitrary number of GET methods.
@@ -1597,7 +1944,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
                 "`HydPy Server` in debugging mode."
             )
         for name, value in self._inputs.items():
-            result = eval(value)
+            result = eval(value, {**globals(), **_NONFINITE_NAMES, "self": self})
             self._outputs[name] = objecttools.flatten_repr(result)
 
     def GET_status(self) -> None:
@@ -1718,7 +2065,9 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
     def _query_changeitemsubnames(self, items: Iterable[itemtools.ChangeItem]) -> None:
         for item in items:
             subnames = item.subnames
-            if subnames is None:
+            if self._json:
+                self._outputs[item.name] = None if subnames is None else list(subnames)
+            elif subnames is None:
                 self._outputs[item.name] = "*global*"
             else:
                 self._outputs[item.name] = f"[{', '.join(subnames)}]"
@@ -1760,8 +2109,11 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         self.GET_register_initialinputitemvalues()
         self.GET_register_initialconditionitemvalues()
 
-    @staticmethod
-    def _array2output(values: float | VectorInputObject | MatrixInputObject) -> str:
+    def _array2output(
+        self, values: float | VectorInputObject | MatrixInputObject
+    ) -> object:
+        if self._json:
+            return values
         # duck-typing for simplicity:
         try:
             try:
@@ -1843,7 +2195,14 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         values of |Parameter| or |Sequence_| objects or the time series of |IOSequence|
         objects in the "getitems style"."""
         for name, value in self.state.initialgetitemvalues.items():
-            self._outputs[name] = value
+            self._outputs[name] = self._getitemvalue2output(value)
+
+    def _getitemvalue2output(self, value: float | list[Any]) -> object:
+        if self._json:
+            return value
+        if isinstance(value, float):
+            return objecttools.repr_(value)
+        return objecttools.repr_list(value)
 
     def GET_register_initialgetitemvalues(self) -> None:
         """Register the initial values of all current exchange items supposed to return
@@ -1861,7 +2220,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         utc = hydpy.pub.options.utcoffset
         self._outputs["firstdate_init"] = tg.firstdate.to_string("iso1", utc)
         self._outputs["lastdate_init"] = tg.lastdate.to_string("iso1", utc)
-        self._outputs["stepsize"] = tg.stepsize
+        self._outputs["stepsize"] = str(tg.stepsize)
 
     def _get_registered_content(self, dict_: dict[ID, T_inv]) -> T_inv:
         try:
@@ -1942,7 +2301,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
                 raise RuntimeError(
                     f"A value for {typename} item `{item.name}` is missing."
                 ) from None
-            item2value[item.name] = eval(value)
+            item2value[item.name] = self._decode(value)
         itemvalues[self._id] = item2value
 
     def POST_register_parameteritemvalues(self) -> None:
@@ -2073,7 +2432,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
 
     def POST_register_internalconditions(self) -> None:
         """Register the send internal conditions under the given `id`."""
-        conditions = eval(self._inputs["conditions"], {"array": numpy.array})
+        conditions = self._decode(self._inputs["conditions"], {"array": numpy.array})
         self.state.conditions[self._id][self.state.idx1] = conditions
 
     def GET_deregister_internalconditions(self) -> None:
@@ -2090,7 +2449,10 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
                 f"No internal conditions registered under the id `{self._id}` for "
                 f"`{self.state.timegrids[self._id].lastdate}`."
             ) from None
-        self._outputs["conditions"] = str(relevant_conditons).replace("\n", " ")
+        if self._json:
+            self._outputs["conditions"] = relevant_conditons
+        else:
+            self._outputs["conditions"] = str(relevant_conditons).replace("\n", " ")
 
     def POST_register_inputconditiondir(self) -> None:
         """Register the send input condition directory under the given `id`."""
@@ -2145,7 +2507,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         """Get the |GetItem| values registered under the given `id`."""
         item2value = self._get_registered_content(self.state.getitemvalues)
         for name, value in item2value.items():
-            self._outputs[name] = value
+            self._outputs[name] = self._getitemvalue2output(value)
 
     def GET_simulate(self) -> None:
         """Perform a simulation run."""
@@ -2214,6 +2576,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
 
 class _HTTPServerBase(http.server.HTTPServer):
     debugmode: bool = False
+    dataformat: DataFormat = "python"
 
 
 def start_server(
@@ -2225,6 +2588,7 @@ def start_server(
     load_series: bool | str = True,
     maxrequests: int | str = 5,
     debugging: Literal["enable", "disable"] = "disable",
+    dataformat: DataFormat = "python",
 ) -> None:
     """Start the *HydPy* server using the given socket.
 
@@ -2263,6 +2627,38 @@ def start_server(
     Please see the documentation on method |HydPyServer.POST_evaluate| that explains
     the "debugging" argument.
 
+    Use the optional `dataformat` argument to select how the server and its clients
+    exchange data.  The default `python` format is deprecated.  The server issues a
+    |HydPyDeprecationWarning| when starting and adds the header `HydPy-Deprecation`
+    to all its regular responses, as in the example above:
+
+    >>> print(response.headers["HydPy-Deprecation"])
+    The `python` data format of the HydPy server is deprecated.  HydPy 8.0 will only \
+support the `json` data format.  Start the server with the option `dataformat=json` \
+to switch.
+
+    HydPy 8.0 will only support the `json` format, which the documentation on module
+    |servertools| and the last section of the documentation on class |HydPyServer|
+    explain.  Responses in `json` format come without the deprecation header:
+
+    >>> command = (
+    ...     "hyd.py start_server 8080 HydPy-H-Lahn multiple_runs_alpha.xml "
+    ...     "dataformat=json")
+    >>> with TestIO():
+    ...     process = run_subprocess(command, blocking=False, verbose=False)
+    ...     result = run_subprocess("hyd.py await_server 8080 10", verbose=False)
+    >>> response = request.urlopen("http://127.0.0.1:8080/status")
+    >>> print(str(response.read(), encoding="utf-8"))
+    {"status": "ready"}
+    >>> print(response.headers["Content-type"])
+    application/json
+    >>> print(response.headers["HydPy-Deprecation"])
+    None
+
+    >>> _ = request.urlopen("http://127.0.0.1:8080/close_server")
+    >>> process.kill()
+    >>> _ = process.communicate()
+
     Note that function |start_server| tries to read the "mime types" from a dictionary
     stored in the file `mimetypes.txt` available in subpackage `conf` and passes it as
     attribute `extension_map` to class |HydPyServer|.  The reason is to avoid the long
@@ -2272,6 +2668,11 @@ def start_server(
     |mimetypes.init| as usual, (over)writes `mimetypes.txt` and tries to proceed as
     expected.
     """
+    with warnings.catch_warnings():
+        if not sys.warnoptions:
+            # Python ignores deprecation warnings outside `__main__` by default:
+            warnings.simplefilter("default", exceptiontools.HydPyDeprecationWarning)
+        dataformat_ = _check_dataformat(dataformat)
     confpath: str = conf.__path__[0]
     filepath = os.path.join(confpath, "mimetypes.txt")
     try:
@@ -2300,6 +2701,7 @@ def start_server(
 
     class _HTTPServer(_HTTPServerBase):
         debugmode = debugging == "enable"
+        dataformat = dataformat_
         request_queue_size = int(maxrequests)
 
     server = _HTTPServer(("", int(socket)), HydPyServer)

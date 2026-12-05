@@ -1851,25 +1851,31 @@ class GetItem(ExchangeItem):
 
     def yield_name2value(
         self, idx1: int | None = None, idx2: int | None = None
-    ) -> Iterator[tuple[Name, str]]:
+    ) -> Iterator[tuple[Name, float | list[Any]]]:
         """Sequentially return name-value pairs describing the current state of the
         target variables.
 
         The item names are automatically generated and contain both the name of the
-        |Device| of the respective |Variable| object and the target description:
+        |Device| of the respective |Variable| object and the target description.
+        Method |GetItem.yield_name2value| returns the values of 0-dimensional target
+        variables as unrounded |float| objects:
 
         >>> from hydpy.core.testtools import prepare_full_example_2
         >>> hp, pub, TestIO = prepare_full_example_2()
-        >>> from hydpy import SetItem
         >>> item = GetItem(name="lz", master="hland_96", target="states.lz")
         >>> item.collect_variables(pub.selections)
-        >>> hp.elements.land_dill_assl.model.sequences.states.lz = 100.0
-        >>> for name, value in item.yield_name2value():
+        >>> hp.elements.land_dill_assl.model.sequences.states.lz = 1.0 / 3.0
+        >>> for name, value in item.yield_name2value():  # doctest: +ELLIPSIS
         ...     print(name, value)
-        land_dill_assl_states_lz 100.0
-        land_lahn_kalk_states_lz 7.52648
-        land_lahn_leun_states_lz 10.14007
-        land_lahn_marb_states_lz 8.18711
+        land_dill_assl_states_lz 0.3333333333333...
+        land_lahn_kalk_states_lz 7.52648...
+        land_lahn_leun_states_lz 10.14007...
+        land_lahn_marb_states_lz 8.18711...
+        >>> type(value)
+        <class 'float'>
+
+        For all other target variables, it returns (nested) |list| objects:
+
         >>> item = GetItem(name="sm", master="hland_96", target="states.sm")
         >>> item.collect_variables(pub.selections)
         >>> hp.elements.land_dill_assl.model.sequences.states.sm = 2.0
@@ -1877,8 +1883,10 @@ class GetItem(ExchangeItem):
         ...     print(name, value)  # doctest: +ELLIPSIS
         land_dill_assl_states_sm [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, \
 2.0, 2.0, 2.0, 2.0]
-        land_lahn_kalk_states_sm [101.31248, ..., 153.54053]
+        land_lahn_kalk_states_sm [101.31248..., ..., 153.54053...]
         ...
+        >>> type(value)
+        <class 'list'>
 
         When querying time series, one can restrict the span of interest by passing
         index values:
@@ -1905,10 +1913,9 @@ class GetItem(ExchangeItem):
             else:
                 values = target.values
             if self.ndim == 0:
-                values = objecttools.repr_(float(values))
+                yield name, float(values)
             else:
-                values = objecttools.repr_list(values.tolist())
-            yield name, values
+                yield name, values.tolist()
 
     def __repr__(self) -> str:
         return (

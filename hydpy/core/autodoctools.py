@@ -14,6 +14,7 @@ import importlib
 import inspect
 import itertools
 import io
+import json
 import math
 import mimetypes
 import os
@@ -1391,6 +1392,7 @@ def prepare_mainsubstituter() -> Substituter:
         typing,
         platform,
         math,
+        json,
         mimetypes,
         pandas,
         matplotlib,

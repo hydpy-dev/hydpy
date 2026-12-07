@@ -1735,6 +1735,12 @@ during a simulation run is not supported but tried for sequence `p` of element \
     def load_series(self, currentdir: str | None) -> None:
         """Load time series data as defined by the actual XML `reader` element.
 
+        .. testsetup::
+
+            >>> from hydpy import pub
+            >>> threads = pub.options.threads
+            >>> usecython = pub.options.usecython
+
         >>> from hydpy.core.testtools import prepare_full_example_1
         >>> prepare_full_example_1()
 
@@ -1755,6 +1761,11 @@ during a simulation run is not supported but tried for sequence `p` of element \
         >>> from hydpy import print_vector
         >>> print_vector(hp.elements.land_dill_assl.model.sequences.inputs.t.series[:3])
         0.0, -0.5, -2.4
+
+        .. testsetup::
+
+            >>> from hydpy.core.testtools import prepare_testing
+            >>> prepare_testing(usecython=usecython, threads=threads)
         """
         if self._is_reader:
             hydpy.pub.sequencemanager.open_netcdfreader()
@@ -1766,6 +1777,12 @@ during a simulation run is not supported but tried for sequence `p` of element \
 
     def save_series(self, currentdir: str | None) -> None:
         """Save time series data as defined by the actual XML `writer` element.
+
+        .. testsetup::
+
+            >>> from hydpy import pub
+            >>> threads = pub.options.threads
+            >>> usecython = pub.options.usecython
 
         >>> from hydpy.core.testtools import prepare_full_example_1
         >>> prepare_full_example_1()
@@ -1799,6 +1816,11 @@ during a simulation run is not supported but tried for sequence `p` of element \
         False
         9.0
         7.0
+
+        .. testsetup::
+
+            >>> from hydpy.core.testtools import prepare_testing
+            >>> prepare_testing(usecython=usecython, threads=threads)
         """
         if self.name == "writer":
             hydpy.pub.sequencemanager.open_netcdfwriter()

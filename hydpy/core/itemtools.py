@@ -975,8 +975,8 @@ keyword="lag", level="global")
         land_lahn_marb ic(0.12, 0.13, ... 0.23, 0.24)
 
         We increased the number of snow classes per zone to two for element
-        `land_dill_assl`.  Hence, its snow-related |hland_states.SP| object handles 22
-        instead of 11 values, and we need to assign 61 instead of 49 values to the
+        `land_dill_assl`.  Hence, its snow-related |hland_states.SP| object handles 24
+        instead of 12 values, and we need to assign 61 instead of 49 values to the
         |SetItem| object.  Each item value relates to a specific matrix entry of a
         specific target variable:
 
@@ -992,26 +992,126 @@ keyword="lag", level="global")
         land_lahn_kalk sp(0.37, ...0.5)
         land_lahn_leun sp(0.51, ...0.6)
         land_lahn_marb sp(0.24, ...0.36)
+
+        For 0-dimensional variables like |hland_states.LZ|, there is no difference
+        between the "subunit" and the "device" level:
+
+        >>> item = SetItem(name="lz", master="hland_96", target="states.lz",
+        ...                level="subunit")
+        >>> item.collect_variables(pub.selections)
+        >>> item.value = 0.5, 1.0, 1.5, 2.0
+        >>> item.update_variables()
+        >>> for element in hp.elements.catchment:
+        ...     print(element, element.model.sequences.states.lz)
+        land_dill_assl lz(0.5)
+        land_lahn_kalk lz(1.5)
+        land_lahn_leun lz(2.0)
+        land_lahn_marb lz(1.0)
+
+        When modifying the time series of 1- or 2-dimensional sequences, be aware that
+        the time axis is the last axis of |ChangeItem.value| but the first axis of
+        |IOSequence.series|.  |ChangeItem.update_variables| performs the required
+        conversions.  For the "global", "selection", and "device" levels, it assigns
+        the same time series to all entries of the respective target variables:
+
+        >>> ic = land_dill_assl.model.sequences.states.ic
+        >>> wc = land_dill_assl.model.sequences.states.wc
+        >>> ic.series.shape, wc.series.shape
+        ((4, 12), (4, 2, 12))
+        >>> series = [1.0, 2.0, 3.0, 4.0]
+        >>> for level in ("global", "selection", "device"):
+        ...     for sequence in (ic, wc):
+        ...         item = SetItem(name="item", master="hland_96", level=level,
+        ...                        target=f"states.{sequence.name}.series")
+        ...         item.collect_variables(pub.selections)
+        ...         sequence.series = 0.0
+        ...         item.value = series
+        ...         item.update_variables()
+        ...         assert (sequence.series.T == series).all()
+
+        For the "subunit" level, each entry receives its individual time series:
+
+        >>> import numpy
+        >>> uz = land_dill_assl.model.sequences.states.uz
+        >>> item = SetItem(name="uz", master="hland_96", target="states.uz.series",
+        ...                level="subunit")
+        >>> item.collect_variables(pub.selections)
+        >>> item.value = numpy.arange(4 * 4).reshape(4, 4)
+        >>> item.update_variables()
+        >>> assert (uz.series == item.value[0]).all()
+
+        >>> item = SetItem(name="ic", master="hland_96", target="states.ic.series",
+        ...                level="subunit")
+        >>> item.collect_variables(pub.selections)
+        >>> item.value = numpy.arange(49 * 4).reshape(49, 4)
+        >>> item.update_variables()
+        >>> assert (ic.series[:, 0] == item.value[0]).all()
+        >>> assert (ic.series[:, 11] == item.value[11]).all()
+
+        >>> item = SetItem(name="wc", master="hland_96", target="states.wc.series",
+        ...                level="subunit")
+        >>> item.collect_variables(pub.selections)
+        >>> item.value = numpy.arange(61 * 4).reshape(61, 4)
+        >>> item.update_variables()
+        >>> assert (wc.series[:, 0, 1] == item.value[1]).all()
+        >>> assert (wc.series[:, 1, 0] == item.value[12]).all()
+
+        |SetItem.extract_values| reverses these conversions:
+
+        >>> values = item.value.copy()
+        >>> item.value = 0.0
+        >>> item.extract_values()
+        >>> assert (item.value == values).all()
+
+        If the simulation period does not cover the complete initialisation period,
+        |ChangeItem.update_variables| only modifies the simulation period's values:
+
+        >>> pub.timegrids.sim.dates = "1996-01-02", "1996-01-04"
+        >>> for level, shape in (("device", (4, 2)), ("subunit", (61, 2))):
+        ...     item = SetItem(name="wc", master="hland_96", target="states.wc.series",
+        ...                    level=level)
+        ...     item.collect_variables(pub.selections)
+        ...     wc.series = 0.0
+        ...     item.value = numpy.arange(1, shape[0] * 2 + 1).reshape(shape)
+        ...     item.update_variables()
+        ...     print(level, end=": ")
+        ...     print_vector(wc.series[:, 0, 1])
+        ...     print(level, end=": ")
+        ...     print_vector(wc.series[:, 1, 0])
+        device: 0.0, 1.0, 2.0, 0.0
+        device: 0.0, 1.0, 2.0, 0.0
+        subunit: 0.0, 3.0, 4.0, 0.0
+        subunit: 0.0, 25.0, 26.0, 0.0
         """
+
+        def _adjust_shape(
+            variable: variabletools.Variable, value: NDArrayFloat
+        ) -> NDArrayFloat:
+            if self.targetspecs.series:
+                if self.level == "subunit":
+                    return value.T.reshape(value.shape[-1], *variable.shape)
+                return value.reshape(-1, *(variable.NDIM * (1,)))
+            if self.level == "subunit":
+                return value.reshape(variable.shape)
+            return value
+
         values = self.value
         if self.level == "global":
             for variable in self.device2target.values():
-                self.update_variable(variable, values)
+                self.update_variable(variable, _adjust_shape(variable, values))
         elif self.level == "selection":
             for variables, value in zip(self.selection2targets.values(), values):
                 for variable in variables:
-                    self.update_variable(variable, value)
+                    self.update_variable(variable, _adjust_shape(variable, value))
         elif self.level == "device":
             for variable, value in zip(self.device2target.values(), values):
-                self.update_variable(variable, value)
+                self.update_variable(variable, _adjust_shape(variable, value))
         elif self.level == "subunit":
             idx0 = 0
             for variable in self.device2target.values():
                 idx1 = idx0 + variable.numberofvalues
-                subvalues = values[idx0:idx1]
-                if variable.NDIM > 1:
-                    subvalues = subvalues.reshape(variable.shape)
-                self.update_variable(variable, subvalues)
+                value = values[idx0:idx1]
+                self.update_variable(variable, _adjust_shape(variable, value))
                 idx0 = idx1
         else:
             assert_never(self.level)

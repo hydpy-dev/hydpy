@@ -1922,12 +1922,47 @@ class GetItem(ExchangeItem):
         dill_assl_sim_series [3.0]
         lahn_kalk_sim_series [nan]
         ...
+
+        The last axis of the returned time series is always the time axis, which is
+        consistent with |ChangeItem.seriesshape| but differs from |IOSequence.series|.
+        We demonstrate this for the 1-dimensional sequence |hland_states.Ic| and the
+        2-dimensional sequence |hland_states.WC| of element `land_dill_assl`, which
+        consists of twelve zones and for which we define two snow classes:
+
+        >>> import numpy
+        >>> from hydpy import print_vector
+        >>> model = hp.elements.land_dill_assl.model
+        >>> model.parameters.control.sclass(2)
+        >>> ic, wc = model.sequences.states.ic, model.sequences.states.wc
+        >>> ic.series = numpy.arange(4*12).reshape(4, 12)
+        >>> wc.series = numpy.arange(4*2*12).reshape(4, 2, 12)
+
+        >>> item = GetItem(name="ic", master="hland_96", target="states.ic.series")
+        >>> item.collect_variables(pub.selections)
+        >>> values = dict(item.yield_name2value())["land_dill_assl_states_ic_series"]
+        >>> numpy.shape(values)
+        (12, 4)
+        >>> print_vector(values[1])
+        1.0, 13.0, 25.0, 37.0
+        >>> print_vector(ic.series[:, 1])
+        1.0, 13.0, 25.0, 37.0
+
+        >>> item = GetItem(name="wc", master="hland_96", target="states.wc.series")
+        >>> item.collect_variables(pub.selections)
+        >>> name2value = dict(item.yield_name2value(1, 4))
+        >>> values = name2value["land_dill_assl_states_wc_series"]
+        >>> numpy.shape(values)
+        (2, 12, 3)
+        >>> print_vector(values[1][2])
+        38.0, 62.0, 86.0
+        >>> print_vector(wc.series[1:4, 1, 2])
+        38.0, 62.0, 86.0
         """
         for device, name in self._device2name.items():
             target = self.device2target[device]
             if self.targetspecs.series:
                 assert isinstance(target, sequencetools.IOSequence)
-                values = target.series[idx1:idx2]
+                values = numpy.moveaxis(target.series[idx1:idx2], 0, -1)
             else:
                 values = target.values
             if self.ndim == 0:

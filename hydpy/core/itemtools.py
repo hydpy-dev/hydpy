@@ -1561,6 +1561,36 @@ base="control.rfcf", level="global")
     Generally, each |MathItem| object calculates the value of the target variable of
     a |Device| object by using its current |ChangeItem.value| and the value(s) of the
     base variable of the same |Device|.
+
+    If the target is a time series, the base must also be a time series (and vice
+    versa):
+
+    >>> MathItem(name="t", master="hland_96", target="inputs.t.series",
+    ...          base="inputs.p.series", level="global")
+    MathItem(name="t", master="hland_96", target="inputs.t.series", \
+base="inputs.p.series", level="global")
+    >>> MathItem(name="t", master="hland_96", target="inputs.t.series",
+    ...          base="inputs.p", level="global")
+    Traceback (most recent call last):
+    ...
+    ValueError: Either both or neither of the target `inputs.t.series` and the base \
+`inputs.p` of MathItem `t` must address time series.
+    >>> MathItem(name="t", master="hland_96", target="inputs.t",
+    ...          base="inputs.p.series", level="global")
+    Traceback (most recent call last):
+    ...
+    ValueError: Either both or neither of the target `inputs.t` and the base \
+`inputs.p.series` of MathItem `t` must address time series.
+
+    So far, it is not possible to modify a time series based on itself because the
+    changes would accumulate when updating the target variables repeatedly:
+
+    >>> MathItem(name="t", master="hland_96", target="inputs.t.series",
+    ...          base="inputs.t.series", level="global")
+    Traceback (most recent call last):
+    ...
+    ValueError: The time series `inputs.t.series` cannot serve both as the target and \
+the base of MathItem `t`.
     """
 
     basespecs: ExchangeSpecification
@@ -1574,6 +1604,16 @@ base="control.rfcf", level="global")
         self.name = Name(name)
         self.targetspecs = ExchangeSpecification(master=master, variable=target)
         self.basespecs = ExchangeSpecification(master=master, variable=base)
+        if self.targetspecs.series != self.basespecs.series:
+            raise ValueError(
+                f"Either both or neither of the target `{target}` and the base "
+                f"`{base}` of {type(self).__name__} `{name}` must address time series."
+            )
+        if self.targetspecs.series and (target == base):
+            raise ValueError(
+                f"The time series `{target}` cannot serve both as the target and the "
+                f"base of {type(self).__name__} `{name}`."
+            )
         self.level = level
         self._value = None
         self._shape = None
@@ -1628,6 +1668,25 @@ which cannot serve as the base of an exchange item.
             assert isinstance(vars_, allowed_bases)
             base = vars_[basegroup][basename]
             self.target2base[target] = _check_variable(base, "base")
+
+    def _get_basevalues(self, target: variabletools.Variable) -> NDArrayFloat:
+        base = self.target2base[target]
+        if (base.NDIM > 0) and (base.shape != target.shape):
+            raise ValueError(
+                f"The base variable of {type(self).__name__} `{self.name}` must be "
+                f"0-dimensional or have the same shape as the target variable, but "
+                f"the shapes of {objecttools.devicephrase(base)} and "
+                f"{objecttools.devicephrase(target)} are `{base.shape}` and "
+                f"`{target.shape}`."
+            )
+        if not self.basespecs.series:
+            values: NDArrayFloat = base.value
+            return values
+        assert isinstance(base, sequencetools.IOSequence)
+        series: NDArrayFloat = base.simseries
+        if base.NDIM == 0:
+            return series.reshape(-1, *(target.NDIM * (1,)))
+        return series
 
     def __repr__(self) -> str:
         return (
@@ -1721,6 +1780,97 @@ class AddItem(MathItem):
     land_lahn_kalk sfcf(0.97, ... 1.23)
     land_lahn_leun sfcf(1.25, ... 1.43)
     land_lahn_marb sfcf(1.08, ... 1.32)
+
+    |AddItem| also supports modifying time series based on other time series.  We use
+    the precipitation series (|hland_inputs.P|) to modify the temperature series
+    (|hland_inputs.T|) of all elements:
+
+    >>> import numpy
+    >>> from hydpy import print_vector
+    >>> for idx, element in enumerate(hp.elements.catchment):
+    ...     element.model.sequences.inputs.p.series = numpy.arange(4.0) + 10.0 * idx
+    >>> item = AddItem(name="t", master="hland_96", target="inputs.t.series",
+    ...                base="inputs.p.series", level="global")
+    >>> item.collect_variables(pub.selections)
+    >>> item.value = 0.1, 0.2, 0.3, 0.4
+    >>> item.update_variables()
+    >>> for element in hp.elements.catchment:
+    ...     print(element, end=": ")
+    ...     print_vector(element.model.sequences.inputs.t.series)
+    land_dill_assl: 0.1, 1.2, 2.3, 3.4
+    land_lahn_kalk: 10.1, 11.2, 12.3, 13.4
+    land_lahn_leun: 20.1, 21.2, 22.3, 23.4
+    land_lahn_marb: 30.1, 31.2, 32.3, 33.4
+
+    The same works for the time series of 1- and 2-dimensional sequences.  The base
+    must either have the same shape as the target or be 0-dimensional.  In the latter
+    case, its values apply to all entries of the target.  Only the values of the
+    simulation period change:
+
+    >>> model = hp.elements.land_dill_assl.model
+    >>> model.parameters.control.sclass(2)
+    >>> states = model.sequences.states
+    >>> states.uz.series = 100.0 * numpy.arange(4)
+    >>> states.sm.series = 100.0 * numpy.arange(4 * 12).reshape(4, 12)
+    >>> states.sp.series = 100.0 * numpy.arange(4 * 2 * 12).reshape(4, 2, 12)
+    >>> pub.timegrids.sim.dates = "1996-01-02", "1996-01-04"
+    >>> def test(target, base, level, value):
+    ...     item = AddItem(name="test", master="hland_96", level=level,
+    ...                    target=f"states.{target.name}.series",
+    ...                    base=f"states.{base.name}.series")
+    ...     item.collect_variables(pub.selections)
+    ...     target.series = 0.0
+    ...     item.value = value
+    ...     item.update_variables()
+
+    >>> test(states.ic, states.sm, "device", [[1.0, 2.0]] * 4)
+    >>> print_vector(states.ic.series[:, 1])
+    0.0, 1301.0, 2502.0, 0.0
+    >>> test(states.ic, states.uz, "device", [[1.0, 2.0]] * 4)
+    >>> print_vector(states.ic.series[:, 1])
+    0.0, 101.0, 202.0, 0.0
+
+    >>> value = numpy.arange(61 * 2).reshape(61, 2)
+    >>> test(states.wc, states.sp, "subunit", value)
+    >>> print_vector(states.wc.series[:, 1, 0])
+    0.0, 3624.0, 6025.0, 0.0
+    >>> test(states.wc, states.uz, "subunit", value)
+    >>> print_vector(states.wc.series[:, 1, 0])
+    0.0, 124.0, 225.0, 0.0
+
+    All other combinations result in an error, as it would be unclear which entries of
+    the base and the target belong together:
+
+    >>> test(states.wc, states.sm, "subunit", value)
+    Traceback (most recent call last):
+    ...
+    ValueError: The base variable of AddItem `test` must be 0-dimensional or have the \
+same shape as the target variable, but the shapes of `sm` of element `land_dill_assl` \
+and `wc` of element `land_dill_assl` are `(12,)` and `(2, 12)`.
+
+    The same rules apply when modifying current values instead of time series:
+
+    >>> item = AddItem(name="wc", master="hland_96", target="states.wc",
+    ...                base="states.uz", level="global")
+    >>> item.collect_variables(pub.selections)
+    >>> states.sp(100.0)
+    >>> states.uz(2.0)
+    >>> item.value = 1.0
+    >>> item.update_variables()
+    >>> states.wc
+    wc([[3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0],
+        [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0]])
+
+    >>> item = AddItem(name="wc", master="hland_96", target="states.wc",
+    ...                base="states.sm", level="global")
+    >>> item.collect_variables(pub.selections)
+    >>> item.value = 1.0
+    >>> item.update_variables()
+    Traceback (most recent call last):
+    ...
+    ValueError: The base variable of AddItem `wc` must be 0-dimensional or have the \
+same shape as the target variable, but the shapes of `sm` of element `land_dill_assl` \
+and `wc` of element `land_dill_assl` are `(12,)` and `(2, 12)`.
     """
 
     def update_variable(
@@ -1747,14 +1897,14 @@ and the value(s) `[1.04283 ... 1.04283]` of variable `rfcf` of element \
 `land_dill_assl`, the following error occurred: operands could not be broadcast \
 together with shapes (12,) (2,)...
         """
-        base = self.target2base[variable]
+        basevalues = self._get_basevalues(variable)
         try:
-            result = base.value + value
+            result = basevalues + value
         except BaseException:
             objecttools.augment_excmessage(
                 f"While trying to add the value(s) `{value}` of {type(self).__name__} "
-                f"`{self.name}` and the value(s) `{base.value}` of variable "
-                f"{objecttools.devicephrase(base)}"
+                f"`{self.name}` and the value(s) `{basevalues}` of variable "
+                f"{objecttools.devicephrase(self.target2base[variable])}"
             )
         super().update_variable(variable, result)
 
@@ -1793,6 +1943,19 @@ class MultiplyItem(MathItem):
     land_lahn_kalk sfcf(1.84, ... 2.1)
     land_lahn_leun sfcf(2.12, ... 2.3)
     land_lahn_marb sfcf(2.32, ... 2.56)
+
+    The same holds for modifying time series:
+
+    >>> from hydpy import print_vector
+    >>> inputs = hp.elements.land_dill_assl.model.sequences.inputs
+    >>> inputs.p.series = 1.0, 2.0, 3.0, 4.0
+    >>> item = MultiplyItem(name="t", master="hland_96", target="inputs.t.series",
+    ...                     base="inputs.p.series", level="global")
+    >>> item.collect_variables(pub.selections)
+    >>> item.value = 2.0, 3.0, 4.0, 5.0
+    >>> item.update_variables()
+    >>> print_vector(inputs.t.series)
+    2.0, 6.0, 12.0, 20.0
     """
 
     def update_variable(
@@ -1819,14 +1982,14 @@ MultiplyItem `sfcf` and the value(s) `[1.04283 ... 1.04283]` of variable `rfcf` 
 element `land_dill_assl`, the following error occurred: operands could not be \
 broadcast together with shapes (12,) (2,)...
         """
-        base = self.target2base[variable]
+        basevalues = self._get_basevalues(variable)
         try:
-            result = base.value * value
+            result = basevalues * value
         except BaseException:
             objecttools.augment_excmessage(
                 f"While trying to multiply the value(s) `{value}` of "
-                f"{type(self).__name__} `{self.name}` and the value(s) `{base.value}` "
-                f"of variable {objecttools.devicephrase(base)}"
+                f"{type(self).__name__} `{self.name}` and the value(s) `{basevalues}` "
+                f"of variable {objecttools.devicephrase(self.target2base[variable])}"
             )
         super().update_variable(variable, result)
 

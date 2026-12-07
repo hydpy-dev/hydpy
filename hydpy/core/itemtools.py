@@ -137,7 +137,36 @@ keyword="lag")
 
 class ExchangeItem:
     """Base class for exchanging values with multiple |Parameter| or |Sequence_|
-    objects of a concrete type."""
+    objects of a concrete type.
+
+    All concrete subclasses allow for adding arbitrary metadata in the form of
+    key-value pairs.  *HydPy* does not interpret this information but, for example,
+    allows clients of the *HydPy* server to query it (see method
+    |HydPyServer.GET_query_itemmetadata|):
+
+    >>> from hydpy import AddItem, GetItem, SetItem
+    >>> metadata = {"unit": "mm", "source": "expert knowledge"}
+    >>> item = SetItem(name="ic", master="hland_96", target="states.ic",
+    ...                level="global", metadata=metadata)
+    >>> item
+    SetItem(name="ic", master="hland_96", target="states.ic", level="global", \
+metadata={'unit': 'mm', 'source': 'expert knowledge'})
+    >>> AddItem(name="sfcf", master="hland_96", target="control.sfcf",
+    ...         base="control.rfcf", level="global", metadata={"unit": "-"})
+    AddItem(name="sfcf", master="hland_96", target="control.sfcf", \
+base="control.rfcf", level="global", metadata={'unit': '-'})
+    >>> GetItem(name="ic", master="hland_96", target="states.ic",
+    ...         metadata={"unit": "mm"})
+    GetItem(name="ic", master="hland_96", target="states.ic", metadata={'unit': 'mm'})
+
+    Each item handles its own copy of the given metadata, which is empty by default:
+
+    >>> metadata["unit"] = "m"
+    >>> item.metadata["unit"]
+    'mm'
+    >>> GetItem(name="ic", master="hland_96", target="states.ic").metadata
+    {}
+    """
 
     name: Name
     """The name of the exchange item."""
@@ -147,6 +176,9 @@ class ExchangeItem:
     """A target variable object for each device."""
     selection2targets: Selection2Targets
     """A tuple of target variable objects for each selection."""
+    metadata: dict[str, str]
+    """Arbitrary key-value pairs providing additional information on the exchange
+    item."""
 
     @property
     def ndim(self) -> int:
@@ -162,6 +194,10 @@ class ExchangeItem:
         NotImplementedError
         """
         raise NotImplementedError()
+
+    @property
+    def _metadatarepr(self) -> str:
+        return f", metadata={self.metadata}" if self.metadata else ""
 
     def _iter_relevantelements(
         self, selection: selectiontools.Selection
@@ -1129,8 +1165,10 @@ class SetItem(ChangeItem):
         target: str,
         level: LevelType,
         keyword: str | None = None,
+        metadata: Mapping[str, str] | None = None,
     ) -> None:
         self.name = Name(name)
+        self.metadata = {} if metadata is None else dict(metadata)
         self.targetspecs = ExchangeSpecification(
             master=master, variable=target, keyword=keyword
         )
@@ -1536,7 +1574,8 @@ have not been prepared so far.
             f'master="{ts.master}", '
             f'target="{ts.specstring}", '
             f"{keyword}"
-            f'level="{self.level}")'
+            f'level="{self.level}"'
+            f"{self._metadatarepr})"
         )
 
 
@@ -1599,9 +1638,17 @@ the base of MathItem `t`.
     """All target variable objects and their related base variable objects."""
 
     def __init__(
-        self, *, name: str, master: str, target: str, base: str, level: LevelType
+        self,
+        *,
+        name: str,
+        master: str,
+        target: str,
+        base: str,
+        level: LevelType,
+        metadata: Mapping[str, str] | None = None,
     ) -> None:
         self.name = Name(name)
+        self.metadata = {} if metadata is None else dict(metadata)
         self.targetspecs = ExchangeSpecification(master=master, variable=target)
         self.basespecs = ExchangeSpecification(master=master, variable=base)
         if self.targetspecs.series != self.basespecs.series:
@@ -1695,7 +1742,8 @@ which cannot serve as the base of an exchange item.
             f'master="{self.targetspecs.master}", '
             f'target="{self.targetspecs.specstring}", '
             f'base="{self.basespecs.specstring}", '
-            f'level="{self.level}")'
+            f'level="{self.level}"'
+            f"{self._metadatarepr})"
         )
 
 
@@ -2001,8 +2049,16 @@ class GetItem(ExchangeItem):
     _device2name: dict[devicetools.Node | devicetools.Element, Name]
     _ndim: int | None = None
 
-    def __init__(self, *, name: Name, master: str, target: str) -> None:
+    def __init__(
+        self,
+        *,
+        name: Name,
+        master: str,
+        target: str,
+        metadata: Mapping[str, str] | None = None,
+    ) -> None:
         self.name = name
+        self.metadata = {} if metadata is None else dict(metadata)
         self.target = target.replace(".", "_")
         self.targetspecs = ExchangeSpecification(master=master, variable=target)
         self.device2target = {}
@@ -2238,5 +2294,6 @@ class GetItem(ExchangeItem):
             f"{type(self).__name__}("
             f'name="{self.name}", '
             f'master="{self.targetspecs.master}", '
-            f'target="{self.targetspecs.specstring}")'
+            f'target="{self.targetspecs.specstring}"'
+            f"{self._metadatarepr})"
         )

@@ -382,7 +382,7 @@ class ServerState:
     SetItem(name="alpha", master="hland_96", target="control.alpha", level="global")
     SetItem(name="beta", master="hland_96", target="control.beta", level="global")
     SetItem(name="lag", master="musk_classic", target="control.nmbsegments", \
-keyword="lag", level="global")
+keyword="lag", level="global", metadata={'description': 'travel time', 'unit': 'd'})
     SetItem(name="damp", master="musk_classic", target="control.coefficients", \
 keyword="damp", level="global")
     AddItem(name="sfcf_1", master="hland_96", target="control.sfcf", \
@@ -392,7 +392,7 @@ base="control.rfcf", level="global")
     AddItem(name="sfcf_3", master="hland_96", target="control.sfcf", \
 base="control.rfcf", level="subunit")
     MultiplyItem(name="k4", master="hland_96", target="control.k4", base="control.k", \
-level="global")
+level="global", metadata={'description': 'K4 = k4 * K'})
     >>> for item in state.conditionitems:
     ...     print(item)
     SetItem(name="ic_lahn_leun", master="hland_96", target="states.ic", level="device")
@@ -406,7 +406,7 @@ level="global")
     GetItem(name="current_discharge", master="hland_96", target="fluxes.qt")
     GetItem(name="entire_discharge_series", master="hland_96", \
 target="fluxes.qt.series")
-    GetItem(name="?", master="hland_96", target="states.sm")
+    GetItem(name="?", master="hland_96", target="states.sm", metadata={'unit': 'mm'})
     GetItem(name="?", master="hland_96", target="states.sm.series")
     GetItem(name="?", master="nodes", target="nodes.sim.series")
 
@@ -788,6 +788,57 @@ been extracted but cannot be further processed: `x == y`.
     land_lahn_marb_states_sm = ('land_lahn_marb_0', ..., 'land_lahn_marb_12')
     land_lahn_kalk_states_sm_series = ('land_lahn_kalk_0', ..., 'land_lahn_kalk_13')
     dill_assl_nodes_sim_series = dill_assl
+
+    The XML file can provide arbitrary metadata for each exchange item by defining
+    key-value pairs like `<metadata key="unit" value="mm"/>`.  The server does not
+    interpret this information but makes it available to its clients.  Method
+    |HydPyServer.GET_query_itemmetadata| returns the metadata of all exchange items at
+    once, with empty dictionaries for items without metadata.  In the "getitem style",
+    a single definition can result in multiple names, which all receive the same
+    metadata:
+
+    >>> test("query_itemmetadata")
+    alpha = {}
+    beta = {}
+    lag = {'description': 'travel time', 'unit': 'd'}
+    damp = {}
+    sfcf_1 = {}
+    sfcf_2 = {}
+    sfcf_3 = {}
+    k4 = {'description': 'K4 = k4 * K'}
+    t_headwaters = {}
+    ic_lahn_leun = {}
+    ic_lahn_marb = {}
+    sm_lahn_leun = {}
+    sm_lahn_marb = {}
+    quh = {}
+    swe_headwaters = {}
+    land_dill_assl_factors_contriarea = {}
+    land_dill_assl_fluxes_qt = {}
+    land_dill_assl_fluxes_qt_series = {}
+    land_dill_assl_states_sm = {'unit': 'mm'}
+    land_lahn_kalk_states_sm = {'unit': 'mm'}
+    land_lahn_leun_states_sm = {'unit': 'mm'}
+    land_lahn_marb_states_sm = {'unit': 'mm'}
+    land_lahn_kalk_states_sm_series = {}
+    dill_assl_nodes_sim_series = {}
+
+    The methods |HydPyServer.GET_query_changeitemmetadata|,
+    |HydPyServer.GET_query_parameteritemmetadata|,
+    |HydPyServer.GET_query_inputitemmetadata|,
+    |HydPyServer.GET_query_conditionitemmetadata|,
+    |HydPyServer.GET_query_outputitemmetadata|, and
+    |HydPyServer.GET_query_getitemmetadata| return the metadata of the relevant
+    subgroup only:
+
+    >>> test("query_inputitemmetadata")
+    t_headwaters = {}
+    >>> test("query_outputitemmetadata")
+    swe_headwaters = {}
+
+    All methods for querying types, sub-names, metadata, or values use the item names
+    as keys.  So, do not combine them for the same items in a single call to
+    |HydPyServer.GET_execute|, as the later results would overwrite the earlier ones.
 
     The |Timegrids.init| time grid is immutable once the server is ready.  Method
     |HydPyServer.GET_query_initialisationtimegrid| returns the fixed first date, last
@@ -1697,6 +1748,19 @@ decode byte 0xff in position 0: invalid start byte
     land_lahn_kalk_states_sm_series: ["land_lahn_kalk_0", ..., "land_lahn_kalk_13"]
     dill_assl_nodes_sim_series: "dill_assl"
 
+    The metadata of each exchange item becomes a JSON object, whose values are always
+    strings:
+
+    >>> test_json("query_parameteritemmetadata")
+    alpha: {}
+    beta: {}
+    lag: {"description": "travel time", "unit": "d"}
+    damp: {}
+    sfcf_1: {}
+    sfcf_2: {}
+    sfcf_3: {}
+    k4: {"description": "K4 = k4 * K"}
+
     Dates and other text-based information remain strings:
 
     >>> test_json("query_initialisationtimegrid")
@@ -2148,6 +2212,52 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
                 self._outputs[item.name] = "*global*"
             else:
                 self._outputs[item.name] = f"[{', '.join(subnames)}]"
+
+    def GET_query_itemmetadata(self) -> None:
+        """Get the metadata of all current exchange items."""
+        self.GET_query_changeitemmetadata()
+        self.GET_query_outputitemmetadata()
+        self.GET_query_getitemmetadata()
+
+    def GET_query_changeitemmetadata(self) -> None:
+        """Get the metadata of all current exchange items supposed to change the values
+        of |Parameter|, |InputSequence|, |StateSequence|, or |LogSequence| objects."""
+        self.GET_query_parameteritemmetadata()
+        self.GET_query_inputitemmetadata()
+        self.GET_query_conditionitemmetadata()
+
+    def GET_query_parameteritemmetadata(self) -> None:
+        """Get the metadata of all current exchange items supposed to change the values
+        of |Parameter| objects."""
+        self._query_changeitemmetadata(self.state.parameteritems)
+
+    def GET_query_inputitemmetadata(self) -> None:
+        """Get the metadata of all current exchange items supposed to change the series
+        of |InputSequence| objects."""
+        self._query_changeitemmetadata(self.state.inputitems)
+
+    def GET_query_conditionitemmetadata(self) -> None:
+        """Get the metadata of all current exchange items supposed to change the values
+        of |StateSequence| or |LogSequence| objects."""
+        self._query_changeitemmetadata(self.state.conditionitems)
+
+    def GET_query_outputitemmetadata(self) -> None:
+        """Get the metadata of all current exchange items supposed to return the values
+        or series of |FactorSequence| or |FluxSequence| objects in the "setitem
+        style"."""
+        self._query_changeitemmetadata(self.state.outputitems)
+
+    def GET_query_getitemmetadata(self) -> None:
+        """Get the metadata of all current exchange items supposed to return the values
+        of |Parameter| or |Sequence_| objects or the time series of |IOSequence|
+        objects in the "getitem style"."""
+        for item in self.state.getitems:
+            for name, _ in item.yield_name2subnames():
+                self._outputs[name] = item.metadata
+
+    def _query_changeitemmetadata(self, items: Iterable[itemtools.ChangeItem]) -> None:
+        for item in items:
+            self._outputs[item.name] = item.metadata
 
     def GET_query_initialitemvalues(self) -> None:
         """Get the initial values of all current exchange items."""

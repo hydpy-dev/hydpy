@@ -2322,6 +2322,44 @@ class XMLVar(XMLSelector):
         >>> for name, target in var.item.yield_name2value(2, 4):
         ...     print(name, target)
         dill_assl_nodes_sim_series [2.0, 3.0]
+
+        All exchange items support defining an arbitrary number of `metadata` elements,
+        each consisting of a key and a value.  They are available via the attribute
+        |ExchangeItem.metadata|, which is empty if the XML file does not define any:
+
+        >>> interface.exchange.itemgroups[0].models[0].subvars[0].vars[0].item.metadata
+        {}
+        >>> var_lag = interface.exchange.itemgroups[0].models[2].subvars[0].vars[0]
+        >>> var_lag.item.metadata
+        {'description': 'travel time', 'unit': 'd'}
+        >>> var = interface.exchange.itemgroups[4].models[0].subvars[0].vars[0]
+        >>> var.item.metadata
+        {'description': 'K4 = k4 * K'}
+        >>> var = interface.exchange.itemgroups[5].models[0].subvars[2].vars[0]
+        >>> var.item.metadata
+        {'unit': 'mm'}
+
+        The keys of an individual item must be unique:
+
+        >>> from xml.etree import ElementTree
+        >>> from hydpy.exe.xmltools import namespace
+        >>> element = ElementTree.SubElement(
+        ...     var_lag.root, f"{namespace}metadata", key="unit", value="h")
+        >>> var_lag.item
+        Traceback (most recent call last):
+        ...
+        ValueError: The XML configuration file defines the metadata key `unit` \
+multiple times for the SetItem `lag` with target `control.nmbsegments`.
+
+        Incomplete definitions, which also violate the XML schema, result in the
+        following error:
+
+        >>> del element.attrib["value"]
+        >>> var_lag.item
+        Traceback (most recent call last):
+        ...
+        AttributeError: The XML configuration file defines a `metadata` element \
+without the attribute `value` for the SetItem `lag` with target `control.nmbsegments`.
         """
         target = f"{self.master.name}.{self.name}"
         if self.master.name == "nodes":
@@ -2343,7 +2381,12 @@ class XMLVar(XMLSelector):
             name = cast(Name, "?")
         else:
             name = cast(Name, xmlelement.text)
-        item = itemtype(name=name, master=master, target=target)
+        item = itemtype(
+            name=name,
+            master=master,
+            target=target,
+            metadata=self._get_metadata(name=name, target=target, itemtype=itemtype),
+        )
         self._collect_variables(item)
         return item
 
@@ -2354,6 +2397,7 @@ class XMLVar(XMLSelector):
         assert name is not None
         level = self.find("level", optional=False).text
         assert level is not None
+        metadata = self._get_metadata(name=name, target=target, itemtype=itemtype)
         item: _TypeSetOrAddOrMultiplyItem
         # Simplify the following if-clauses after Mypy issue 10989 is fixed?
         if not issubclass(itemtype, itemtools.SetItem):
@@ -2363,6 +2407,7 @@ class XMLVar(XMLSelector):
                 target=target,
                 base=strip(list(self)[-1].tag),
                 level=cast(itemtools.LevelType, level),
+                metadata=metadata,
             )
         elif not issubclass(itemtype, (itemtools.AddItem, itemtools.MultiplyItem)):
             keyword = self.find("keyword", optional=True)
@@ -2372,6 +2417,7 @@ class XMLVar(XMLSelector):
                 target=target,
                 keyword=None if keyword is None else keyword.text,
                 level=cast(itemtools.LevelType, level),
+                metadata=metadata,
             )
         self._collect_variables(item)
         element = self.find("init", optional=True)
@@ -2383,6 +2429,27 @@ class XMLVar(XMLSelector):
             assert isinstance(item, itemtools.SetItem)
             item.extract_values()
         return item
+
+    def _get_metadata(
+        self, *, name: Name, target: str, itemtype: type[itemtools.ExchangeItem]
+    ) -> dict[str, str]:
+        metadata: dict[str, str] = {}
+        itemdescr = f"the {itemtype.__name__} `{name}` with target `{target}`"
+        for element in self.root.findall(f"{namespace}metadata"):
+            for attribute in ("key", "value"):
+                if attribute not in element.attrib:
+                    raise AttributeError(
+                        f"The XML configuration file defines a `metadata` element "
+                        f"without the attribute `{attribute}` for {itemdescr}."
+                    )
+            key = element.attrib["key"]
+            if key in metadata:
+                raise ValueError(
+                    f"The XML configuration file defines the metadata key `{key}` "
+                    f"multiple times for {itemdescr}."
+                )
+            metadata[key] = element.attrib["value"]
+        return metadata
 
     def _collect_variables(self, item: itemtools.ExchangeItem) -> None:
         selections = self.selections

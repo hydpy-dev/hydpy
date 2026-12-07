@@ -160,6 +160,8 @@
                         <name>lag</name>
                         <level>global</level>
                         <init>5.0</init> <!--parameterstep???-->
+                        <metadata key="description" value="travel time"/>
+                        <metadata key="unit" value="d"/>
                         <keyword>lag</keyword>
                     </nmbsegments>
                     <coefficients>
@@ -272,6 +274,7 @@
                         <name>k4</name>
                         <level>global</level>
                         <init>10.0</init>
+                        <metadata key="description" value="K4 = k4 * K"/>
                         <control.k/>
                     </k4>
                 </control>
@@ -293,7 +296,9 @@
                     </qt.series>
                 </fluxes>
                 <states>
-                    <sm/>
+                    <sm>
+                        <metadata key="unit" value="mm"/>
+                    </sm>
                     <sm.series>
                         <selections>catchment_lahn_kalk</selections>
                     </sm.series>

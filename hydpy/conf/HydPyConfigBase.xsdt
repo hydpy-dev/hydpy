@@ -324,6 +324,20 @@
         </restriction>
     </simpleType>
 
+    <complexType name="metadataType">
+        <attribute name="key"
+                   use="required">
+            <simpleType>
+                <restriction base="string">
+                    <minLength value="1"/>
+                </restriction>
+            </simpleType>
+        </attribute>
+        <attribute name="value"
+                   type="string"
+                   use="required"/>
+    </complexType>
+
     <complexType name="setitemType">
         <sequence>
             <element ref="hpcb:selections"
@@ -335,6 +349,10 @@
             <element name="init"
                      type="hpcb:listOfDoubles"
                      minOccurs="0"/>
+            <element name="metadata"
+                     type="hpcb:metadataType"
+                     minOccurs="0"
+                     maxOccurs="unbounded"/>
         </sequence>
     </complexType>
 
@@ -348,6 +366,10 @@
                      type="hpcb:_levelType"/>
             <element name="init"
                      type="hpcb:listOfDoubles"/>
+            <element name="metadata"
+                     type="hpcb:metadataType"
+                     minOccurs="0"
+                     maxOccurs="unbounded"/>
         </sequence>
     </complexType>
 
@@ -358,6 +380,10 @@
                      minOccurs="0"/>
             <element ref="hpcb:selections"
                      minOccurs="0"/>
+            <element name="metadata"
+                     type="hpcb:metadataType"
+                     minOccurs="0"
+                     maxOccurs="unbounded"/>
         </sequence>
     </complexType>
 

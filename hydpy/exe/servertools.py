@@ -52,9 +52,11 @@ line):
 The option `dataformat=json` lets the server exchange all data in the JSON format.
 POST requests must send a single JSON object that maps names (in most cases, the names
 of exchange items) to values, and all successful responses consist of such a JSON
-object (errors are reported via the HTTP status code and reason phrase).  Without this
-option, the server uses its original data format, which is deprecated and will be
-removed in *HydPy* 8.0 (see the documentation on class |HydPyServer| for examples).
+object (errors are reported via the HTTP status code and reason phrase).  The last axis
+of all time series is the time axis (in contrast to property |IOSequence.series|, where
+it is the first one).  Without this option, the server uses its original data format,
+which is deprecated and will be removed in *HydPy* 8.0 (see the documentation on class
+|HydPyServer| for examples).
 
 The *HydPy* server should now be running on port 8080.  You can use any HTTP client to
 check it is working.  For example, you can type the following URLs in your web browser
@@ -436,6 +438,7 @@ target="fluxes.qt.series")
     conditionitems: list[itemtools.SetItem]
     outputitems: list[itemtools.SetItem]
     getitems: list[itemtools.GetItem]
+    getitemseriesnames: frozenset[Name]
     conditions: dict[ID, dict[int, Conditions]]
     parameteritemvalues: dict[ID, dict[Name, Any]]
     inputitemvalues: dict[ID, dict[Name, Any]]
@@ -495,6 +498,12 @@ target="fluxes.qt.series")
         self.conditionitems = self.interface.exchange.conditionitems
         self.outputitems = self.interface.exchange.outputitems
         self.getitems = self.interface.exchange.getitems
+        self.getitemseriesnames = frozenset(
+            name
+            for item in self.getitems
+            if item.targetspecs.series
+            for name, _ in item.yield_name2subnames()
+        )
         self.initialparameteritemvalues = {
             item.name: item.value for item in self.parameteritems
         }
@@ -737,6 +746,20 @@ been extracted but cannot be further processed: `x == y`.
     land_lahn_marb_states_sm = [99.27505...]
     land_lahn_kalk_states_sm_series = [[nan, ...], [nan, ...], ..., [nan, ...]]
     dill_assl_nodes_sim_series = [nan, nan, nan, nan, nan]
+
+    Note that the `python` format does not arrange the axes of time series
+    consistently.  For input and output items like `t_headwaters` and `swe_headwaters`,
+    the time axis is the last axis.  For the "getitem style", it is the first axis, as
+    we show for the soil moisture series of the 14 zones of element `land_lahn_kalk`,
+    covering five days (in the `json` format, the time axis is always the last axis):
+
+    >>> url = "http://127.0.0.1:8080/query_initialgetitemvalues"
+    >>> lines = str(request.urlopen(url).read(), encoding="utf-8").splitlines()
+    >>> name2value = dict(line.split(" = ") for line in lines)
+    >>> import numpy
+    >>> sm = eval(name2value["land_lahn_kalk_states_sm_series"], {"nan": numpy.nan})
+    >>> len(sm), len(sm[0])
+    (5, 14)
 
     Some external tools require ways to identify specific sub-values of different
     exchange items.  For example, they need to map those sub-values to location data
@@ -1735,6 +1758,40 @@ decode byte 0xff in position 0: invalid start byte
     ...           data={"ic_dill_assl": f"{sequences}.states.ic"})
     ic_dill_assl: "ic(0.5, 2.0, 0.73046,...
 
+    The `json` format consistently uses the last axis of each time series as the time
+    axis.  All other axes (if existing) correspond to the places described by the
+    sub-names.  We perform a simulation run over three days to show this for the input
+    item `t_headwaters`, the output item `swe_headwaters`, and the soil moisture series
+    of the 14 zones of element `land_lahn_kalk`, queried in the "getitem style":
+
+    >>> test_json("register_simulationdates", id_="1",
+    ...           data={"firstdate_sim": "1996-01-01", "lastdate_sim": "1996-01-04"})
+    >>> test_json("activate_simulationdates", id_="1")
+    >>> test_json("register_inputitemvalues", id_="1",
+    ...           data={"t_headwaters": [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]})
+    >>> test_json("activate_inputitemvalues", id_="1")
+    >>> test_json("load_internalconditions", id_="1")
+    >>> test_json("simulate", id_="1")
+    >>> test_json("update_inputitemvalues", id_="1")
+    >>> test_json("query_inputitemvalues", id_="1")
+    t_headwaters: [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]
+    >>> test_json("update_outputitemvalues", id_="1")
+    >>> swe = test_json("query_outputitemvalues", id_="1",
+    ...                 return_result=True)["swe_headwaters"]
+    >>> len(swe), len(swe[0])
+    (2, 3)
+    >>> test_json("update_getitemvalues", id_="1")
+    >>> sm = test_json("query_getitemvalues", id_="1",
+    ...                return_result=True)["land_lahn_kalk_states_sm_series"]
+    >>> len(sm), len(sm[0])
+    (14, 3)
+    >>> print_vector(sm[1])
+    97.096255, 96.972113, 96.858615
+    >>> sm_kalk = ("HydPyServer.state.hp.elements.land_lahn_kalk.model.sequences."
+    ...            "states.sm.series")
+    >>> test_json("evaluate", data={"sm_1": f"{sm_kalk}[:3, 1].round(6).tolist()"})
+    sm_1: "[97.096255, 96.972113, 96.858615]"
+
     >>> test_json("close_server")
     >>> process.kill()
     >>> _ = process.communicate()
@@ -2195,13 +2252,16 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         values of |Parameter| or |Sequence_| objects or the time series of |IOSequence|
         objects in the "getitems style"."""
         for name, value in self.state.initialgetitemvalues.items():
-            self._outputs[name] = self._getitemvalue2output(value)
+            self._outputs[name] = self._getitemvalue2output(name, value)
 
-    def _getitemvalue2output(self, value: float | list[Any]) -> object:
+    def _getitemvalue2output(self, name: Name, value: float | list[Any]) -> object:
         if self._json:
             return value
         if isinstance(value, float):
             return objecttools.repr_(value)
+        if name in self.state.getitemseriesnames:
+            array = numpy.moveaxis(numpy.array(value), -1, 0)
+            return objecttools.repr_list(array.tolist())
         return objecttools.repr_list(value)
 
     def GET_register_initialgetitemvalues(self) -> None:
@@ -2507,7 +2567,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         """Get the |GetItem| values registered under the given `id`."""
         item2value = self._get_registered_content(self.state.getitemvalues)
         for name, value in item2value.items():
-            self._outputs[name] = self._getitemvalue2output(value)
+            self._outputs[name] = self._getitemvalue2output(name, value)
 
     def GET_simulate(self) -> None:
         """Perform a simulation run."""

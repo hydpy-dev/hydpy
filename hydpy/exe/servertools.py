@@ -750,16 +750,8 @@ been extracted but cannot be further processed: `x == y`.
     Note that the `python` format does not arrange the axes of time series
     consistently.  For input and output items like `t_headwaters` and `swe_headwaters`,
     the time axis is the last axis.  For the "getitem style", it is the first axis, as
-    we show for the soil moisture series of the 14 zones of element `land_lahn_kalk`,
-    covering five days (in the `json` format, the time axis is always the last axis):
-
-    >>> url = "http://127.0.0.1:8080/query_initialgetitemvalues"
-    >>> lines = str(request.urlopen(url).read(), encoding="utf-8").splitlines()
-    >>> name2value = dict(line.split(" = ") for line in lines)
-    >>> import numpy
-    >>> sm = eval(name2value["land_lahn_kalk_states_sm_series"], {"nan": numpy.nan})
-    >>> len(sm), len(sm[0])
-    (5, 14)
+    we show below for the items' values after a simulation run (in the `json` format,
+    the time axis is always the last axis).
 
     Some external tools require ways to identify specific sub-values of different
     exchange items.  For example, they need to map those sub-values to location data
@@ -1569,6 +1561,34 @@ under the id `0`.  There is nothing registered, so far.
     urllib.error.HTTPError: HTTP Error 500: RuntimeError: While trying to execute \
 method `GET_query_outputcontroldir`, the following error occurred: Nothing registered \
 under the id `0`.  There is nothing registered, so far.
+
+    As mentioned above, the time axis is the first axis of all time series returned in
+    the "getitem style" when using the `python` format.  We perform a simulation run
+    over the complete initialisation period and compare the returned soil moisture
+    series of the 14 zones of element `land_lahn_kalk` with the original data:
+
+    >>> test("register_simulationdates", id_="0",
+    ...      data=("firstdate_sim = 1996-01-01\\n"
+    ...            "lastdate_sim = 1996-01-06"))
+    <BLANKLINE>
+    >>> for name in ("activate_simulationdates", "simulate", "update_getitemvalues"):
+    ...     test(name, id_="0")
+    <BLANKLINE>
+    <BLANKLINE>
+    <BLANKLINE>
+    >>> result = test("query_getitemvalues", id_="0",
+    ...               return_result=True)  # doctest: +ELLIPSIS
+    land_dill_assl_factors_contriarea = ...
+    >>> name2value = dict(line.split(" = ") for line in result.splitlines())
+    >>> sm_returned = numpy.array(eval(name2value["land_lahn_kalk_states_sm_series"]))
+    >>> sm_returned.shape
+    (5, 14)
+    >>> sm = "HydPyServer.state.hp.elements.land_lahn_kalk.model.sequences.states.sm"
+    >>> result = test("evaluate", data=f"sm = {sm}.series.tolist()",
+    ...               return_result=True)  # doctest: +ELLIPSIS
+    sm = [[...]]
+    >>> sm_original = numpy.array(eval(result.split(" = ")[1]))
+    >>> assert numpy.allclose(sm_returned, sm_original, rtol=0.0, atol=1e-6)
 
     To close the *HydPy* server, call |HydPyServer.GET_close_server|:
 

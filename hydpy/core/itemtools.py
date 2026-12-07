@@ -1202,6 +1202,10 @@ elements so far.  So, it is not possible to aggregate to the selection level.
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+        >>> dill_assl.sequences.states.sp
+        sp([[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0],
+            [12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0, 22.0,
+             23.0]])
         >>> for series in uz.value:
         ...     print_vector(series)
         0.0, 1.0, 2.0, 3.0
@@ -1226,31 +1230,49 @@ elements so far.  So, it is not possible to aggregate to the selection level.
         ...
         10.0, 22.0, 34.0, 46.0
         11.0, 23.0, 35.0, 47.0
-        >>> for series in wc.value:  # doctest: +ELLIPSIS
+
+        The order of the series of 2-dimensional sequences agrees with the order of the
+        sub-names (the column index varies fastest):
+
+        >>> for subname, series in zip(wc.subnames, wc.value):  # doctest: +ELLIPSIS
+        ...     print(subname, end=": ")
         ...     print_vector(series)
-        0.0, 24.0, 48.0, 72.0
-        12.0, 36.0, 60.0, 84.0
-        1.0, 25.0, 49.0, 73.0
-        13.0, 37.0, 61.0, 85.0
+        land_dill_assl_0_0: 0.0, 24.0, 48.0, 72.0
+        land_dill_assl_0_1: 1.0, 25.0, 49.0, 73.0
         ...
-        10.0, 34.0, 58.0, 82.0
-        22.0, 46.0, 70.0, 94.0
-        11.0, 35.0, 59.0, 83.0
-        23.0, 47.0, 71.0, 95.0
-        nan, nan, nan, nan
+        land_dill_assl_0_11: 11.0, 35.0, 59.0, 83.0
+        land_dill_assl_1_0: 12.0, 36.0, 60.0, 84.0
         ...
-        >>> for jdx in range(12):  # doctest: +ELLIPSIS
-        ...     for idx in range(2):
+        land_dill_assl_1_11: 23.0, 47.0, 71.0, 95.0
+        land_lahn_marb_0_0: nan, nan, nan, nan
+        ...
+        >>> for idx in range(2):  # doctest: +ELLIPSIS
+        ...     for jdx in range(12):
         ...         print_vector(dill_assl.sequences.states.wc.series[:, idx, jdx])
         0.0, 24.0, 48.0, 72.0
-        12.0, 36.0, 60.0, 84.0
         1.0, 25.0, 49.0, 73.0
-        13.0, 37.0, 61.0, 85.0
         ...
-        10.0, 34.0, 58.0, 82.0
-        22.0, 46.0, 70.0, 94.0
         11.0, 35.0, 59.0, 83.0
+        12.0, 36.0, 60.0, 84.0
+        ...
         23.0, 47.0, 71.0, 95.0
+
+        If the simulation period does not cover the complete initialisation period,
+        |SetItem.extract_values| only returns the values of the simulation period:
+
+        >>> pub.timegrids.sim.dates = "1996-01-02", "1996-01-04"
+        >>> for level in ("device", "subunit"):
+        ...     test(level)
+        ...     for item in (uz, ic, wc):
+        ...         print(level, item.name, end=": ")
+        ...         print_vector(item.value[0])
+        device uz: 1.0, 2.0
+        device ic: 17.103987, 29.103987
+        device wc: 35.103987, 59.103987
+        subunit uz: 1.0, 2.0
+        subunit ic: 12.0, 24.0
+        subunit wc: 24.0, 48.0
+        >>> pub.timegrids.sim.dates = pub.timegrids.init.dates
 
         Due to the current limitation regarding the `global` and the `selection` level
         and the circumstance that parameter-specific keyword arguments hardly ever
@@ -1379,11 +1401,7 @@ have not been prepared so far.
                 if series:
                     assert isinstance(variable, sequencetools.IOSequence)
                     try:
-                        targetvalues = variable.simseries.T
-                        if variable.NDIM > 0:
-                            targetvalues = targetvalues.reshape(
-                                -1, targetvalues.shape[-1]
-                            )
+                        targetvalues = variable.simseries.reshape(jdx1 - jdx0, -1).T
                     except exceptiontools.AttributeNotReady as exc:
                         self._value = None
                         warnings.warn(
@@ -1714,7 +1732,7 @@ broadcast together with shapes (12,) (2,)...
 
 
 class GetItem(ExchangeItem):
-    """Base class for querying the values of multiple |Parameter| or |Sequence_|
+    """Concrete class for querying the values of multiple |Parameter| or |Sequence_|
     objects of a specific type."""
 
     _device2name: dict[devicetools.Node | devicetools.Element, Name]

@@ -23,6 +23,8 @@ Device2Target: TypeAlias = dict[
 ]
 Selection2Targets: TypeAlias = dict[str, tuple[variabletools.Variable, ...]]
 LevelType: TypeAlias = Literal["global", "selection", "device", "subunit"]
+GetLevelType: TypeAlias = Literal["separate", "device", "subunit"]
+_DeviceOrSubunitLevelType: TypeAlias = Literal["device", "subunit"]
 
 
 def _check_variable(
@@ -157,7 +159,8 @@ metadata={'unit': 'mm', 'source': 'expert knowledge'})
 base="control.rfcf", level="global", metadata={'unit': '-'})
     >>> GetItem(name="ic", master="hland_96", target="states.ic",
     ...         metadata={"unit": "mm"})
-    GetItem(name="ic", master="hland_96", target="states.ic", metadata={'unit': 'mm'})
+    GetItem(name="ic", master="hland_96", target="states.ic", level="separate", \
+metadata={'unit': 'mm'})
 
     Each item handles its own copy of the given metadata, which is empty by default:
 
@@ -368,6 +371,92 @@ which cannot serve as the target of an exchange item.
                 if variables:
                     self.selection2targets[selection.name] = tuple(variables)
 
+    def _check_keyword(self, level: LevelType | GetLevelType) -> None:
+        if (keyword := self.targetspecs.keyword) is not None:
+            try:
+                if level == "subunit":
+                    raise ValueError(
+                        "When defining a keyword for an exchange item, its "
+                        "aggregation level cannot be `subunit`."
+                    )
+                if self.targetspecs.series:
+                    raise ValueError(
+                        "When defining a keyword for an exchange item, its target "
+                        "cannot be a time series."
+                    )
+                for target in self.device2target.values():
+                    if not isinstance(target, parametertools.Parameter):
+                        raise ValueError(
+                            f"Variable {objecttools.elementphrase(target)} does not "
+                            f"support keyword arguments."
+                        )
+                    target.keywordhandler.check_exchangeable(keyword)
+            except ValueError:
+                objecttools.augment_excmessage(
+                    f"While trying to collect the variables handled by exchange item "
+                    f"`{self.name}`"
+                )
+
+    def _get_subnames(self, level: _DeviceOrSubunitLevelType) -> tuple[str, ...]:
+        if level == "device":
+            return tuple(device.name for device in self.device2target)
+        if level == "subunit":
+            subnames: list[str] = []
+            for device, target in self.device2target.items():
+                subsubnames = _make_subunit_name(device, target)
+                if isinstance(subsubnames, str):
+                    subnames.append(subsubnames)
+                else:
+                    subnames.extend(subsubnames)
+            return tuple(subnames)
+        assert_never(level)
+
+    def _get_targetvalues(self, level: _DeviceOrSubunitLevelType) -> NDArrayFloat:
+        targets = self.device2target.values()
+        if level == "device":
+            values = numpy.empty(len(targets), dtype=config.NP_FLOAT)
+            for idx, target in enumerate(targets):
+                if (keyword := self.targetspecs.keyword) is None:
+                    values[idx] = target.average_values()
+                else:
+                    assert isinstance(target, parametertools.Parameter)
+                    values[idx] = target.keywordhandler.get_value(keyword)
+            return values
+        if level == "subunit":
+            nmb = sum(target.numberofvalues for target in targets)
+            values = numpy.empty(nmb, dtype=config.NP_FLOAT)
+            idx0 = 0
+            for target in targets:
+                idx1 = idx0 + target.numberofvalues
+                values[idx0:idx1] = numpy.ravel(target.values)
+                idx0 = idx1
+            return values
+        assert_never(level)
+
+    def _get_targetseries(
+        self, level: _DeviceOrSubunitLevelType, jdx0: int | None, jdx1: int | None
+    ) -> NDArrayFloat:
+        targets = self.device2target.values()
+        nmb_steps = len(range(len(hydpy.pub.timegrids.init))[jdx0:jdx1])
+        if level == "device":
+            series = numpy.empty((len(targets), nmb_steps), dtype=config.NP_FLOAT)
+            for idx, target in enumerate(targets):
+                assert isinstance(target, sequencetools.IOSequence)
+                series[idx] = target.average_series()[jdx0:jdx1]
+            return series
+        if level == "subunit":
+            nmb_values = sum(target.numberofvalues for target in targets)
+            series = numpy.empty((nmb_values, nmb_steps), dtype=config.NP_FLOAT)
+            idx0 = 0
+            for target in targets:
+                assert isinstance(target, sequencetools.IOSequence)
+                idx1 = idx0 + target.numberofvalues
+                targetseries = target.series[jdx0:jdx1]
+                series[idx0:idx1] = targetseries.reshape(nmb_steps, idx1 - idx0).T
+                idx0 = idx1
+            return series
+        assert_never(level)
+
 
 def _make_subunit_name(
     device: devicetools.Device, target: variabletools.Variable
@@ -460,22 +549,12 @@ class ChangeItem(ExchangeItem):
         vector returned by property |ChangeItem.value|.  See method
         |ChangeItem.collect_variables| for further information.
         """
-        if self.level == "global":
-            return None
-        if self.level == "selection":
-            return tuple(self.selection2targets)
-        if self.level == "device":
-            return tuple(device.name for device in self.device2target)
-        if self.level == "subunit":
-            subnames: list[str] = []
-            for device, target in self.device2target.items():
-                subsubnames = _make_subunit_name(device, target)
-                if isinstance(subsubnames, str):
-                    subnames.append(subsubnames)
-                else:
-                    subnames.extend(subsubnames)
-            return tuple(subnames)
-        assert_never(self.level)
+        match self.level:
+            case "global":
+                return None
+            case "selection":
+                return tuple(self.selection2targets)
+        return self._get_subnames(self.level)
 
     @property
     def value(self) -> NDArrayFloat:
@@ -535,8 +614,8 @@ occurred: could not broadcast input array from shape (2,) into shape (2,4)
 
     @value.setter
     def value(self, value: NDArrayFloat) -> None:
+        shape = self.seriesshape if self.targetspecs.series else self.shape
         try:
-            shape = self.seriesshape if self.targetspecs.series else self.shape
             self._value = numpy.full(shape, value, dtype=config.NP_FLOAT)
         except BaseException:
             objecttools.augment_excmessage(
@@ -713,37 +792,20 @@ its aggregation level cannot be `subunit`.
 not support keyword arguments.
         """
         super().collect_variables(selections)
-        if (keyword := self.targetspecs.keyword) is not None:
-            try:
-                if self.level == "subunit":
-                    raise ValueError(
-                        "When defining a keyword for an exchange item, its aggregation "
-                        "level cannot be `subunit`."
-                    )
-                for target in self.device2target.values():
-                    if not isinstance(target, parametertools.Parameter):
-                        raise ValueError(
-                            f"Variable {objecttools.elementphrase(target)} does not "
-                            f"support keyword arguments."
-                        )
-                    target.keywordhandler.check_exchangeable(keyword)
-            except ValueError:
-                objecttools.augment_excmessage(
-                    f"While trying to collect the variables handled by exchange item "
-                    f"`{self.name}`"
+        self._check_keyword(self.level)
+        match self.level:
+            case "global":
+                self._shape = ()
+            case "selection":
+                self._shape = (len(self.selection2targets),)
+            case "device":
+                self._shape = (len(self.device2target),)
+            case "subunit":
+                self._shape = (
+                    sum(t.numberofvalues for t in self.device2target.values()),
                 )
-        if self.level == "global":
-            self._shape = ()
-        elif self.level == "selection":
-            self._shape = (len(self.selection2targets),)
-        elif self.level == "device":
-            self._shape = (len(self.device2target),)
-        elif self.level == "subunit":
-            self._shape = (
-                sum(target.numberofvalues for target in self.device2target.values()),
-            )
-        else:
-            assert_never(self.level)
+            case _:
+                assert_never(self.level)
 
     def update_variable(
         self, variable: variabletools.Variable, value: NDArrayFloat
@@ -1249,6 +1311,15 @@ class SetItem(ChangeItem):
         >>> dill_assl.sequences.states.wc.series = numpy.arange(4*2*12).reshape(4,
         ...                                                                     2, 12)
 
+        Calling |SetItem.extract_values| before |ChangeItem.collect_variables| results
+        in the following error:
+
+        >>> SetItem(name="sm", master="hland_96", target="states.sm",
+        ...         level="device").extract_values()
+        Traceback (most recent call last):
+        ...
+        RuntimeError: The shape of SetItem `sm` has not been determined so far.
+
         For all aggregation levels except `subunit`, |SetItem.extract_values| relies on
         the (spatial) aggregation of data, which is not possible beyond the `device`
         level.  Therefore, until the implementation of a more general spatial data
@@ -1507,63 +1578,26 @@ have not been prepared so far.
         hydpy.core.exceptiontools.AttributeNotReady: The values of the SetItem `wc` \
 have not been prepared so far.
         """
-        series = self.targetspecs.series
-        shape = self.seriesshape if series else self.shape
-        itemvalues: NDArrayFloat = numpy.empty(shape, dtype=config.NP_FLOAT)
-        jdx0, jdx1 = hydpy.pub.timegrids.simindices
-        if self.level == "device":
-            for idx, variable in enumerate(self.device2target.values()):
-                if series:
-                    assert isinstance(variable, sequencetools.IOSequence)
-                    try:
-                        itemvalues[idx] = variable.average_series()[jdx0:jdx1]
-                    except exceptiontools.AttributeNotReady as exc:
-                        self._value = None
-                        warnings.warn(
-                            f"While trying to query the values of exchange item "
-                            f"`{self.name}`, the following error occurred: {exc}",
-                            exceptiontools.AttributeNotReadyWarning,
-                        )
-                        return
-                elif self.targetspecs.keyword is None:
-                    itemvalues[idx] = variable.average_values()
-                else:
-                    assert isinstance(variable, parametertools.Parameter)
-                    itemvalues[idx] = variable.keywordhandler.get_value(
-                        self.targetspecs.keyword
-                    )
-        elif self.level == "subunit":
-            idx0 = 0
-            for variable in self.device2target.values():
-                idx1 = idx0 + variable.numberofvalues
-                if series:
-                    assert isinstance(variable, sequencetools.IOSequence)
-                    try:
-                        targetvalues = variable.simseries.reshape(jdx1 - jdx0, -1).T
-                    except exceptiontools.AttributeNotReady as exc:
-                        self._value = None
-                        warnings.warn(
-                            f"While trying to query the values of exchange item "
-                            f"`{self.name}`, the following error occurred: {exc}",
-                            exceptiontools.AttributeNotReadyWarning,
-                        )
-                        return
-                else:
-                    targetvalues = variable.values
-                    if variable.NDIM > 1:
-                        targetvalues = targetvalues.flatten()
-                itemvalues[idx0:idx1] = targetvalues
-                idx0 = idx1
         # pylint: disable=consider-using-in
-        elif (self.level == "selection") or (self.level == "global"):
+        if (self.level == "global") or (self.level == "selection"):
             raise NotImplementedError(
-                f"HydPy does not support averaging values across different elements so "
-                f"far.  So, it is not possible to aggregate to the {self.level} level."
+                f"HydPy does not support averaging values across different elements "
+                f"so far.  So, it is not possible to aggregate to the {self.level} "
+                f"level."
             )
+        if self.targetspecs.series:
+            jdx0, jdx1 = hydpy.pub.timegrids.simindices
+            try:
+                self.value = self._get_targetseries(self.level, jdx0, jdx1)
+            except exceptiontools.AttributeNotReady as exc:
+                self._value = None
+                warnings.warn(
+                    f"While trying to query the values of exchange item "
+                    f"`{self.name}`, the following error occurred: {exc}",
+                    exceptiontools.AttributeNotReadyWarning,
+                )
         else:
-            assert_never(self.level)
-        self.value = itemvalues
-        return
+            self.value = self._get_targetvalues(self.level)
 
     def __repr__(self) -> str:
         ts = self.targetspecs
@@ -2044,7 +2078,82 @@ broadcast together with shapes (12,) (2,)...
 
 class GetItem(ExchangeItem):
     """Concrete class for querying the values of multiple |Parameter| or |Sequence_|
-    objects of a specific type."""
+    objects of a specific type.
+
+    The aggregation level determines the structure of the results.  By default
+    (`separate`), |GetItem| objects return the original values of each device
+    separately, using automatically generated names:
+
+    >>> from hydpy.core.testtools import prepare_full_example_2
+    >>> hp, pub, TestIO = prepare_full_example_2()
+    >>> from hydpy import GetItem
+    >>> item = GetItem(name="lz", master="hland_96", target="states.lz")
+    >>> item
+    GetItem(name="lz", master="hland_96", target="states.lz", level="separate")
+    >>> item.collect_variables(pub.selections)
+    >>> for name, value in item.yield_name2value():  # doctest: +ELLIPSIS
+    ...     print(name, value)
+    land_dill_assl_states_lz 8.70695...
+    land_lahn_kalk_states_lz 7.52648...
+    land_lahn_leun_states_lz 10.14007...
+    land_lahn_marb_states_lz 8.18711...
+
+    The other levels combine the values of all devices into a single result, using the
+    given item name.  `device` provides one (averaged) value for each device, and
+    `subunit` provides all original values in one vector.  The structure of these
+    results is the same as for |SetItem| objects working on the same level:
+
+    >>> item = GetItem(name="lz", master="hland_96", target="states.lz",
+    ...                level="device")
+    >>> item
+    GetItem(name="lz", master="hland_96", target="states.lz", level="device")
+    >>> item.collect_variables(pub.selections)
+    >>> for name, value in item.yield_name2value():  # doctest: +ELLIPSIS
+    ...     print(name, value)
+    lz [8.70695..., 8.18711..., 7.52648..., 10.14007...]
+    >>> for name, subnames in item.yield_name2subnames():
+    ...     print(name, subnames)
+    lz ('land_dill_assl', 'land_lahn_marb', 'land_lahn_kalk', 'land_lahn_leun')
+
+    |GetItem| does not support the levels `global` and `selection`, as *HydPy* cannot
+    average values across different elements so far (see |SetItem.extract_values|):
+
+    >>> GetItem(name="lz", master="hland_96", target="states.lz", level="global")
+    Traceback (most recent call last):
+    ...
+    ValueError: The aggregation level of GetItem `lz` must be `separate`, `device`, \
+or `subunit`, but `global` is given.
+
+    Like |SetItem|, |GetItem| supports parameter-specific keyword arguments for all
+    levels except `subunit`.  At the level `separate`, the generated names also contain
+    the keyword:
+
+    >>> item = GetItem(name="lag", master="musk_classic", target="control.nmbsegments",
+    ...                keyword="lag")
+    >>> item
+    GetItem(name="lag", master="musk_classic", target="control.nmbsegments", \
+keyword="lag", level="separate")
+    >>> item.collect_variables(pub.selections)
+    >>> for name, value in item.yield_name2value():
+    ...     print(name, value)
+    stream_dill_assl_lahn_leun_control_nmbsegments_lag 0.0
+    stream_lahn_leun_lahn_kalk_control_nmbsegments_lag 0.417
+    stream_lahn_marb_lahn_leun_control_nmbsegments_lag 0.583
+
+    >>> item = GetItem(name="lag", master="musk_classic", target="control.nmbsegments",
+    ...                keyword="lag", level="device")
+    >>> item
+    GetItem(name="lag", master="musk_classic", target="control.nmbsegments", \
+keyword="lag", level="device")
+    >>> item.collect_variables(pub.selections)
+    >>> for name, value in item.yield_name2value():
+    ...     print(name, value)
+    lag [0.0, 0.417, 0.583]
+    """
+
+    level: GetLevelType
+    """The level that determines if and how the item combines the values of all target
+    variables."""
 
     _device2name: dict[devicetools.Node | devicetools.Element, Name]
     _ndim: int | None = None
@@ -2055,12 +2164,22 @@ class GetItem(ExchangeItem):
         name: Name,
         master: str,
         target: str,
+        level: GetLevelType = "separate",
+        keyword: str | None = None,
         metadata: Mapping[str, str] | None = None,
     ) -> None:
+        if level not in ("separate", "device", "subunit"):
+            raise ValueError(
+                f"The aggregation level of {type(self).__name__} `{name}` must be "
+                f"`separate`, `device`, or `subunit`, but `{level}` is given."
+            )
         self.name = name
+        self.level = level
         self.metadata = {} if metadata is None else dict(metadata)
         self.target = target.replace(".", "_")
-        self.targetspecs = ExchangeSpecification(master=master, variable=target)
+        self.targetspecs = ExchangeSpecification(
+            master=master, variable=target, keyword=keyword
+        )
         self.device2target = {}
         self.selection2targets = {}
         self._device2name = {}
@@ -2100,23 +2219,101 @@ class GetItem(ExchangeItem):
         >>> hp, pub, TestIO = prepare_full_example_2()
         >>> from hydpy.core.itemtools import GetItem
         >>> for target in ("states.lz", "states.lz.series",
-        ...                "states.sm", "states.sm.series"):
+        ...                "states.sm", "states.sm.series",
+        ...                "states.wc", "states.wc.series"):
         ...     item = GetItem(name="temp", master="hland_96", target=target)
         ...     item.collect_variables(pub.selections)
-        ...     print(item, item.ndim)
-        GetItem(name="temp", master="hland_96", target="states.lz") 0
-        GetItem(name="temp", master="hland_96", target="states.lz.series") 1
-        GetItem(name="temp", master="hland_96", target="states.sm") 1
-        GetItem(name="temp", master="hland_96", target="states.sm.series") 2
+        ...     print(item.targetspecs.specstring, item.ndim)
+        states.lz 0
+        states.lz.series 1
+        states.sm 1
+        states.sm.series 2
+        states.wc 2
+        states.wc.series 3
+
+        For the levels `device` and `subunit`, the target variables' dimensionality is
+        irrelevant, because `device` turns multiple values into one average and
+        `subunit` flattens multiple dimensions into one vector:
+
+        >>> for target in ("states.lz", "states.lz.series",
+        ...                "states.sm", "states.sm.series",
+        ...                "states.wc", "states.wc.series"):
+        ...     item = GetItem(name="temp", master="hland_96", target=target,
+        ...                    level="device")
+        ...     item.collect_variables(pub.selections)
+        ...     print(item.targetspecs.specstring, item.ndim)
+        states.lz 1
+        states.lz.series 2
+        states.sm 1
+        states.sm.series 2
+        states.wc 1
+        states.wc.series 2
+
+        At the level `separate`, |GetItem.ndim| depends on the target variables, so it
+        remains unavailable if there are none:
+
+        >>> from hydpy import Selections
+        >>> item = GetItem(name="temp", master="hland_96", target="states.sm")
+        >>> item.collect_variables(Selections())
+        >>> item.ndim
+        Traceback (most recent call last):
+        ...
+        hydpy.core.exceptiontools.AttributeNotReady: Attribute `ndim` of GetItem \
+`temp` is not ready.
+        >>> tuple(item.yield_name2subnames()), tuple(item.yield_name2value())
+        ((), ())
+
+        A keyword argument provides a single value per device.  Hence, at the level
+        `separate`, |GetItem.ndim| is zero, even for the 1-dimensional parameter
+        |hland_control.CFMax|:
+
+        >>> item = GetItem(name="cfmax", master="hland_96", target="control.cfmax",
+        ...                keyword="forest")
+        >>> item.collect_variables(pub.selections)
+        >>> item.ndim
+        0
+
+        Method |GetItem.collect_variables| also checks if the (optional) keyword
+        argument is applicable:
+
+        >>> GetItem(name="lag", master="musk", target="control.nmbsegments",
+        ...         keyword="lag", level="subunit").collect_variables(pub.selections)
+        Traceback (most recent call last):
+        ...
+        ValueError: While trying to collect the variables handled by exchange item \
+`lag`, the following error occurred: When defining a keyword for an exchange item, \
+its aggregation level cannot be `subunit`.
+
+        >>> GetItem(name="lag", master="musk", target="control.nmbsegments.series",
+        ...         keyword="lag", level="device").collect_variables(pub.selections)
+        Traceback (most recent call last):
+        ...
+        ValueError: While trying to collect the variables handled by exchange item \
+`lag`, the following error occurred: When defining a keyword for an exchange item, \
+its target cannot be a time series.
+
+        >>> item = GetItem(name="lag", master="musk", target="control.nmbsegments",
+        ...                keyword="wrong", level="device")
+        >>> item.collect_variables(pub.selections)
+        Traceback (most recent call last):
+        ...
+        ValueError: While trying to collect the variables handled by exchange item \
+`lag`, the following error occurred: Parameter `nmbsegments` of element \
+`stream_dill_assl_lahn_leun` does not support the keyword argument `wrong`.
         """
         super().collect_variables(selections)
+        self._check_keyword(self.level)
+        keyword = self.targetspecs.keyword
+        suffix = "" if keyword is None else f"_{keyword}"
         for device in sorted(self.device2target.keys(), key=lambda x: x.name):
-            self._device2name[device] = Name(f"{device.name}_{self.target}")
-        for target in self.device2target.values():
-            self._ndim = target.NDIM
-            if self.targetspecs.series:
-                self._ndim += 1
-            break
+            self._device2name[device] = Name(f"{device.name}_{self.target}{suffix}")
+        if self.level != "separate":
+            self._ndim = 1 + self.targetspecs.series
+        elif keyword is not None:
+            self._ndim = 0
+        elif self.device2target:
+            target = next(iter(self.device2target.values()))
+            self._ndim = target.NDIM + self.targetspecs.series
 
     def yield_name2subnames(
         self,
@@ -2125,21 +2322,20 @@ class GetItem(ExchangeItem):
 
         The purpose and definition of the sub-names are similar to those returned by
         property |ChangeItem.subnames| of class |ChangeItem| described in the
-        documentation on method |ChangeItem.collect_variables|.  However, class
-        |GetItem| does not support different aggregation levels and each |GetItem|
-        object operates on the device level.  Therefore, the returned sub-names rely on
-        the device names; and, for non-scalar target variables, additionally on the
-        individual vector or matrix indices.
-
-        Each item name is automatically generated and contains the name of the
-        respective |Variable| object's |Device| and the target description.
+        documentation on method |ChangeItem.collect_variables|.  However, for the
+        default level `separate`, each |GetItem| object handles all devices separately.
+        Then, the returned sub-names rely on the device names; and, for non-scalar
+        target variables, additionally on the individual vector or matrix indices.  At
+        this level, each item name is automatically generated and contains the name of
+        the respective |Variable| object's |Device|, the target description, and (if
+        given) the keyword.
 
         For 0-dimensional variables, there is only one sub-name that is identical to
         the device name:
 
         >>> from hydpy.core.testtools import prepare_full_example_2
         >>> hp, pub, TestIO = prepare_full_example_2()
-        >>> from hydpy import SetItem
+        >>> from hydpy import GetItem
         >>> item = GetItem(name="lz", master="hland_96", target="states.lz")
         >>> item.collect_variables(pub.selections)
         >>> for name, subnames in item.yield_name2subnames():
@@ -2178,13 +2374,48 @@ class GetItem(ExchangeItem):
         land_lahn_kalk_states_sp ('land_lahn_kalk_0_0', ..., 'land_lahn_kalk_0_13')
         land_lahn_leun_states_sp ('land_lahn_leun_0_0', ..., 'land_lahn_leun_0_9')
         land_lahn_marb_states_sp ('land_lahn_marb_0_0', ..., 'land_lahn_marb_0_12')
+
+        Keyword arguments provide a single value per device, so the sub-names are again
+        identical to the device names:
+
+        >>> item = GetItem(name="cfmax", master="hland_96", target="control.cfmax",
+        ...                keyword="forest")
+        >>> item.collect_variables(pub.selections)
+        >>> for name, subnames in item.yield_name2subnames():
+        ...     print(name, subnames)
+        land_dill_assl_control_cfmax_forest land_dill_assl
+        land_lahn_kalk_control_cfmax_forest land_lahn_kalk
+        land_lahn_leun_control_cfmax_forest land_lahn_leun
+        land_lahn_marb_control_cfmax_forest land_lahn_marb
+
+        For the levels `device` and `subunit`, there is only one pair.  It consists of
+        the given item name and the same sub-names a |SetItem| object would provide:
+
+        >>> from hydpy import SetItem
+        >>> for level in ("device", "subunit"):
+        ...     kwargs = {"name": "sm", "master": "hland_96", "target": "states.sm",
+        ...               "level": level}
+        ...     getitem, setitem = GetItem(**kwargs), SetItem(**kwargs)
+        ...     getitem.collect_variables(pub.selections)
+        ...     setitem.collect_variables(pub.selections)
+        ...     for name, subnames in getitem.yield_name2subnames():
+        ...         print(name, subnames)  # doctest: +ELLIPSIS
+        ...         assert subnames == setitem.subnames
+        sm ('land_dill_assl', 'land_lahn_marb', 'land_lahn_kalk', 'land_lahn_leun')
+        sm ('land_dill_assl_0', 'land_dill_assl_1', ..., 'land_lahn_leun_9')
         """
-        for device, name in self._device2name.items():
-            subnames = _make_subunit_name(device, self.device2target[device])
-            if isinstance(subnames, str):
-                yield name, subnames
-            else:
-                yield name, tuple(subnames)
+        if self.level != "separate":
+            yield self.name, self._get_subnames(self.level)
+        else:
+            for device, name in self._device2name.items():
+                if self.targetspecs.keyword is not None:
+                    yield name, device.name
+                else:
+                    subnames = _make_subunit_name(device, self.device2target[device])
+                    if isinstance(subnames, str):
+                        yield name, subnames
+                    else:
+                        yield name, tuple(subnames)
 
     def yield_name2value(
         self, idx1: int | None = None, idx2: int | None = None
@@ -2192,10 +2423,10 @@ class GetItem(ExchangeItem):
         """Sequentially return name-value pairs describing the current state of the
         target variables.
 
-        The item names are automatically generated and contain both the name of the
-        |Device| of the respective |Variable| object and the target description.
-        Method |GetItem.yield_name2value| returns the values of 0-dimensional target
-        variables as unrounded |float| objects:
+        For the default level `separate`, the item names are automatically generated
+        and contain both the name of the |Device| of the respective |Variable| object
+        and the target description.  Method |GetItem.yield_name2value| returns the
+        values of 0-dimensional target variables as unrounded |float| objects:
 
         >>> from hydpy.core.testtools import prepare_full_example_2
         >>> hp, pub, TestIO = prepare_full_example_2()
@@ -2224,6 +2455,20 @@ class GetItem(ExchangeItem):
         ...
         >>> type(value)
         <class 'list'>
+
+        The values of keyword arguments are always |float| objects:
+
+        >>> item = GetItem(name="cfmax", master="hland_96", target="control.cfmax",
+        ...                keyword="forest")
+        >>> item.collect_variables(pub.selections)
+        >>> for name, value in item.yield_name2value():
+        ...     print(name, value)
+        land_dill_assl_control_cfmax_forest 2.735118
+        land_lahn_kalk_control_cfmax_forest 2.1
+        land_lahn_leun_control_cfmax_forest 2.1
+        land_lahn_marb_control_cfmax_forest 3.0
+        >>> type(value)
+        <class 'float'>
 
         When querying time series, one can restrict the span of interest by passing
         index values:
@@ -2276,24 +2521,135 @@ class GetItem(ExchangeItem):
         38.0, 62.0, 86.0
         >>> print_vector(wc.series[1:4, 1, 2])
         38.0, 62.0, 86.0
+
+        For the levels `device` and `subunit`, method |GetItem.yield_name2value|
+        returns only one pair, which consists of the given item name and the combined
+        values of all target variables.  For the `device` level, it averages the values
+        of each non-scalar variable.  For the `subunit` level, it returns all
+        individual values:
+
+        >>> def test(target, level, *idxs):
+        ...     item = GetItem(name="test", master="hland_96", target=target,
+        ...                    level=level)
+        ...     item.collect_variables(pub.selections)
+        ...     (name, values), = item.yield_name2value(*idxs)
+        ...     assert (name == "test") and isinstance(values, list)
+        ...     return values
+
+        >>> print_vector(test("states.sm", "device"))
+        2.0, 115.77717, 114.733823, 147.057048
+        >>> values = test("states.sm", "subunit")
+        >>> len(values)
+        49
+        >>> print_vector(values[10:14])
+        2.0, 2.0, 99.27505, 96.17726
+
+        The time axis is again the last axis of all returned time series:
+
+        >>> values = test("states.wc.series", "device")
+        >>> numpy.shape(values)
+        (4, 4)
+        >>> print_vector(values[0])
+        11.103987, 35.103987, 59.103987, 83.103987
+        >>> print_vector(wc.average_series())
+        11.103987, 35.103987, 59.103987, 83.103987
+        >>> values = test("states.wc.series", "subunit")
+        >>> numpy.shape(values)
+        (61, 4)
+        >>> print_vector(values[12 + 2])
+        14.0, 38.0, 62.0, 86.0
+
+        Restricting the span of interest also works as explained above:
+
+        >>> print_vector(test("states.wc.series", "device", 1, 3)[0])
+        35.103987, 59.103987
+        >>> print_vector(test("states.wc.series", "subunit", 1, 3)[12 + 2])
+        38.0, 62.0
+
+        The results are identical to those of method |SetItem.extract_values|:
+
+        >>> from hydpy import SetItem
+        >>> for target in ("lz", "sm", "sp", "ic.series", "wc.series"):
+        ...     for level in ("device", "subunit"):
+        ...         item = SetItem(name="test", master="hland_96",
+        ...                        target=f"states.{target}", level=level)
+        ...         item.collect_variables(pub.selections)
+        ...         item.extract_values()
+        ...         values = test(f"states.{target}", level)
+        ...         assert numpy.array_equal(values, item.value, equal_nan=True)
+
+        All levels are also applicable to the sequences of |Node| objects:
+
+        >>> item = GetItem(name="sim", master="nodes", target="sim.series",
+        ...                level="device")
+        >>> item.collect_variables(pub.selections)
+        >>> (name, values), = item.yield_name2value()
+        >>> dict(item.yield_name2subnames())["sim"][0]
+        'dill_assl'
+        >>> print_vector(values[0])
+        1.0, 2.0, 3.0, 4.0
+
+        The current value of a keyword argument is only known if the corresponding
+        parameter's values have been defined via this keyword argument.  Otherwise,
+        |GetItem.yield_name2value| raises the same error as |SetItem.extract_values|:
+
+        >>> kwargs = {"name": "lag", "master": "musk", "target": "control.nmbsegments",
+        ...           "keyword": "lag", "level": "device"}
+        >>> getitem, setitem = GetItem(**kwargs), SetItem(**kwargs)
+        >>> getitem.collect_variables(pub.selections)
+        >>> setitem.collect_variables(pub.selections)
+        >>> control = hp.elements.stream_lahn_marb_lahn_leun.model.parameters.control
+        >>> control.nmbsegments(lag=2.0)
+        >>> tuple(getitem.yield_name2value())
+        (('lag', [0.0, 0.417, 2.0]),)
+        >>> control.nmbsegments(2)
+        >>> tuple(getitem.yield_name2value())
+        Traceback (most recent call last):
+        ...
+        RuntimeError: The current value of keyword argument `lag` of parameter \
+`nmbsegments` of element `stream_lahn_marb_lahn_leun` is unknown, as the parameter's \
+values have not been defined via this keyword argument (or have been modified \
+afterwards).
+        >>> setitem.extract_values()
+        Traceback (most recent call last):
+        ...
+        RuntimeError: The current value of keyword argument `lag` of parameter \
+`nmbsegments` of element `stream_lahn_marb_lahn_leun` is unknown, as the parameter's \
+values have not been defined via this keyword argument (or have been modified \
+afterwards).
         """
-        for device, name in self._device2name.items():
-            target = self.device2target[device]
+        if self.level != "separate":
             if self.targetspecs.series:
-                assert isinstance(target, sequencetools.IOSequence)
-                values = numpy.moveaxis(target.series[idx1:idx2], 0, -1)
+                yield self.name, self._get_targetseries(self.level, idx1, idx2).tolist()
             else:
-                values = target.values
-            if self.ndim == 0:
-                yield name, float(values)
-            else:
-                yield name, values.tolist()
+                yield self.name, self._get_targetvalues(self.level).tolist()
+        else:
+            keyword = self.targetspecs.keyword
+            for device, name in self._device2name.items():
+                target = self.device2target[device]
+                if keyword is not None:
+                    assert isinstance(target, parametertools.Parameter)
+                    yield name, float(target.keywordhandler.get_value(keyword))
+                else:
+                    if self.targetspecs.series:
+                        assert isinstance(target, sequencetools.IOSequence)
+                        values = numpy.moveaxis(target.series[idx1:idx2], 0, -1)
+                    else:
+                        values = target.values
+                    if self.ndim == 0:
+                        yield name, float(values)
+                    else:
+                        yield name, values.tolist()
 
     def __repr__(self) -> str:
+        keyword = self.targetspecs.keyword
+        keywordrepr = "" if keyword is None else f'keyword="{keyword}", '
         return (
             f"{type(self).__name__}("
             f'name="{self.name}", '
             f'master="{self.targetspecs.master}", '
-            f'target="{self.targetspecs.specstring}"'
+            f'target="{self.targetspecs.specstring}", '
+            f"{keywordrepr}"
+            f'level="{self.level}"'
             f"{self._metadatarepr})"
         )

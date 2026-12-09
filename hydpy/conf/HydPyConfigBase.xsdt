@@ -324,6 +324,14 @@
         </restriction>
     </simpleType>
 
+    <simpleType name="_getlevelType">
+        <restriction base="string">
+            <enumeration value="separate"/>
+            <enumeration value="device"/>
+            <enumeration value="subunit"/>
+        </restriction>
+    </simpleType>
+
     <complexType name="metadataType">
         <attribute name="key"
                    use="required">
@@ -338,12 +346,25 @@
                    use="required"/>
     </complexType>
 
+    <group name="_nameAndSelections">
+        <choice>
+            <sequence>
+                <element name="name"
+                         type="string"/>
+                <element ref="hpcb:selections"
+                         minOccurs="0"/>
+            </sequence>
+            <sequence>
+                <element ref="hpcb:selections"/>
+                <element name="name"
+                         type="string"/>
+            </sequence>
+        </choice>
+    </group>
+
     <complexType name="setitemType">
         <sequence>
-            <element ref="hpcb:selections"
-                     minOccurs="0"/>
-            <element name="name"
-                     type="string"/>
+            <group ref="hpcb:_nameAndSelections"/>
             <element name="level"
                      type="hpcb:_levelType"/>
             <element name="init"
@@ -358,10 +379,7 @@
 
     <complexType name="mathitemType">
         <sequence>
-            <element ref="hpcb:selections"
-                     minOccurs="0"/>
-            <element name="name"
-                     type="string"/>
+            <group ref="hpcb:_nameAndSelections"/>
             <element name="level"
                      type="hpcb:_levelType"/>
             <element name="init"
@@ -375,10 +393,23 @@
 
     <complexType name="getitemType">
         <sequence>
-            <element name="name"
-                     type="string"
-                     minOccurs="0"/>
-            <element ref="hpcb:selections"
+            <choice minOccurs="0">
+                <sequence>
+                    <element name="name"
+                             type="string"/>
+                    <element ref="hpcb:selections"
+                             minOccurs="0"/>
+                </sequence>
+                <sequence>
+                    <element ref="hpcb:selections"/>
+                    <element name="name"
+                             type="string"
+                             minOccurs="0"/>
+                </sequence>
+            </choice>
+            <element name="level"
+                     type="hpcb:_getlevelType"
+                     default="separate"
                      minOccurs="0"/>
             <element name="metadata"
                      type="hpcb:metadataType"

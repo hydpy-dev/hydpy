@@ -324,6 +324,39 @@ with the option `dataformat=json` to switch.
     )
 
 
+def _check_outputitems(items: Collection[itemtools.SetItem]) -> None:
+    """Warn if there are any |SetItem| objects for querying factor or flux sequences.
+
+    >>> from hydpy import SetItem
+    >>> from hydpy.core.testtools import warn_later
+    >>> from hydpy.exe.servertools import _check_outputitems
+    >>> with warn_later():
+    ...     _check_outputitems([])
+
+    >>> kwargs = {"master": "hland_96", "level": "device"}
+    >>> items = [SetItem(name="swe", target="factors.swe.series", **kwargs),
+    ...          SetItem(name="qt", target="fluxes.qt", **kwargs)]
+    >>> with warn_later():
+    ...     _check_outputitems(items)
+    HydPyDeprecationWarning: The XML configuration file defines the following items \
+for querying factor or flux sequences under `setitems`: swe and qt.  This option and \
+the related server methods (e.g. `query_outputitemvalues`) are deprecated and will be \
+removed in HydPy 8.0.  Define the items under `getitems` with the level `device` or \
+`subunit` and use the corresponding methods (e.g. `query_getitemvalues`) instead.
+    """
+    if items:
+        names = objecttools.enumeration(item.name for item in items)
+        warnings.warn(
+            f"The XML configuration file defines the following items for querying "
+            f"factor or flux sequences under `setitems`: {names}.  This option and "
+            f"the related server methods (e.g. `query_outputitemvalues`) are "
+            f"deprecated and will be removed in HydPy 8.0.  Define the items under "
+            f"`getitems` with the level `device` or `subunit` and use the "
+            f"corresponding methods (e.g. `query_getitemvalues`) instead.",
+            exceptiontools.HydPyDeprecationWarning,
+        )
+
+
 def _json_default(value: object) -> object:
     """Convert |numpy| objects (or other objects with a `tolist` method) into native
     Python objects for JSON serialisation.
@@ -402,13 +435,21 @@ level="global", metadata={'description': 'K4 = k4 * K'})
     SetItem(name="quh", master="rconc_uh", target="logs.quh", level="device")
     >>> for item in state.getitems:
     ...     print(item)
-    GetItem(name="?", master="hland_96", target="factors.contriarea")
-    GetItem(name="current_discharge", master="hland_96", target="fluxes.qt")
+    GetItem(name="?", master="hland_96", target="factors.contriarea", level="separate")
+    GetItem(name="current_discharge", master="hland_96", target="fluxes.qt", \
+level="separate")
     GetItem(name="entire_discharge_series", master="hland_96", \
-target="fluxes.qt.series")
-    GetItem(name="?", master="hland_96", target="states.sm", metadata={'unit': 'mm'})
-    GetItem(name="?", master="hland_96", target="states.sm.series")
-    GetItem(name="?", master="nodes", target="nodes.sim.series")
+target="fluxes.qt.series", level="separate")
+    GetItem(name="?", master="hland_96", target="states.sm", level="separate", \
+metadata={'unit': 'mm'})
+    GetItem(name="?", master="hland_96", target="states.sm.series", level="separate")
+    GetItem(name="sm_headwaters", master="hland_96", target="states.sm.series", \
+level="device", metadata={'unit': 'mm'})
+    GetItem(name="lag_streams", master="musk_classic", target="control.nmbsegments", \
+keyword="lag", level="device")
+    GetItem(name="?", master="nodes", target="nodes.sim.series", level="separate")
+    GetItem(name="sim_headwaters", master="nodes", target="nodes.sim.series", \
+level="device")
 
     The initialisation also memorises the initial conditions of all elements:
 
@@ -438,7 +479,7 @@ target="fluxes.qt.series")
     conditionitems: list[itemtools.SetItem]
     outputitems: list[itemtools.SetItem]
     getitems: list[itemtools.GetItem]
-    getitemseriesnames: frozenset[Name]
+    timefirstseriesnames: frozenset[Name]
     conditions: dict[ID, dict[int, Conditions]]
     parameteritemvalues: dict[ID, dict[Name, Any]]
     inputitemvalues: dict[ID, dict[Name, Any]]
@@ -498,10 +539,11 @@ target="fluxes.qt.series")
         self.conditionitems = self.interface.exchange.conditionitems
         self.outputitems = self.interface.exchange.outputitems
         self.getitems = self.interface.exchange.getitems
-        self.getitemseriesnames = frozenset(
+        # Only relevant for the deprecated data format `python` (remove in HydPy 8.0):
+        self.timefirstseriesnames = frozenset(
             name
             for item in self.getitems
-            if item.targetspecs.series
+            if item.targetspecs.series and (item.level == "separate")
             for name, _ in item.yield_name2subnames()
         )
         self.initialparameteritemvalues = {
@@ -698,11 +740,23 @@ been extracted but cannot be further processed: `x == y`.
     land_lahn_leun_states_sm = Double1D
     land_lahn_marb_states_sm = Double1D
     land_lahn_kalk_states_sm_series = TimeSeries1D
+    sm_headwaters = TimeSeries1D
+    lag_streams = Double1D
     dill_assl_nodes_sim_series = TimeSeries0D
+    sim_headwaters = TimeSeries1D
 
-    The same holds for the initial values of the exchange items.  Method
-    |HydPyServer.GET_query_initialitemvalues| returns them all at once, while the
-    methods |HydPyServer.GET_query_initialparameteritemvalues|,
+    The last query also shows that the results in the "getitem style" depend on the
+    aggregation level of the respective |GetItem| object.  For the default level
+    `separate`, the server returns the original values of each device separately under
+    automatically generated names like `land_dill_assl_states_sm`.  For the levels
+    `device` and `subunit`, it returns the combined values of all devices under the
+    name given in the XML file.  The structure of the results for such items (here,
+    `sm_headwaters`, `lag_streams`, and `sim_headwaters`) agrees with the "setitem
+    style", but clients never need to send any values for them.
+
+    The initial values of the exchange items are also available together or separately.
+    Method |HydPyServer.GET_query_initialitemvalues| returns them all at once, while
+    the methods |HydPyServer.GET_query_initialparameteritemvalues|,
     |HydPyServer.GET_query_initialconditionitemvalues|,
     |HydPyServer.GET_query_initialinputitemvalues|,
     |HydPyServer.GET_query_initialoutputitemvalues|, and
@@ -745,11 +799,15 @@ been extracted but cannot be further processed: `x == y`.
     land_lahn_leun_states_sm = [138.31396...]
     land_lahn_marb_states_sm = [99.27505...]
     land_lahn_kalk_states_sm_series = [[nan, ...], [nan, ...], ..., [nan, ...]]
+    sm_headwaters = [[nan, nan, nan, nan, nan], [nan, nan, nan, nan, nan]]
+    lag_streams = [0.0, 0.417, 0.583]
     dill_assl_nodes_sim_series = [nan, nan, nan, nan, nan]
+    sim_headwaters = [[nan, nan, nan, nan, nan], [nan, nan, nan, nan, nan]]
 
     Note that the `python` format does not arrange the axes of time series
     consistently.  For input and output items like `t_headwaters` and `swe_headwaters`,
-    the time axis is the last axis.  For the "getitem style", it is the first axis, as
+    the time axis is the last axis.  The same holds for the "getitem style" and the
+    levels `device` and `subunit`.  For the level `separate`, it is the first axis, as
     we show below for the items' values after a simulation run (in the `json` format,
     the time axis is always the last axis).
 
@@ -787,15 +845,19 @@ been extracted but cannot be further processed: `x == y`.
     land_lahn_leun_states_sm = ('land_lahn_leun_0', ..., 'land_lahn_leun_9')
     land_lahn_marb_states_sm = ('land_lahn_marb_0', ..., 'land_lahn_marb_12')
     land_lahn_kalk_states_sm_series = ('land_lahn_kalk_0', ..., 'land_lahn_kalk_13')
+    sm_headwaters = [land_dill_assl, land_lahn_marb]
+    lag_streams = [stream_dill_assl_lahn_leun, stream_lahn_leun_lahn_kalk, \
+stream_lahn_marb_lahn_leun]
     dill_assl_nodes_sim_series = dill_assl
+    sim_headwaters = [dill_assl, lahn_marb]
 
     The XML file can provide arbitrary metadata for each exchange item by defining
     key-value pairs like `<metadata key="unit" value="mm"/>`.  The server does not
     interpret this information but makes it available to its clients.  Method
     |HydPyServer.GET_query_itemmetadata| returns the metadata of all exchange items at
     once, with empty dictionaries for items without metadata.  In the "getitem style",
-    a single definition can result in multiple names, which all receive the same
-    metadata:
+    a single definition with the level `separate` can result in multiple names, which
+    all receive the same metadata:
 
     >>> test("query_itemmetadata")
     alpha = {}
@@ -821,7 +883,10 @@ been extracted but cannot be further processed: `x == y`.
     land_lahn_leun_states_sm = {'unit': 'mm'}
     land_lahn_marb_states_sm = {'unit': 'mm'}
     land_lahn_kalk_states_sm_series = {}
+    sm_headwaters = {'unit': 'mm'}
+    lag_streams = {}
     dill_assl_nodes_sim_series = {}
+    sim_headwaters = {}
 
     The methods |HydPyServer.GET_query_changeitemmetadata|,
     |HydPyServer.GET_query_parameteritemmetadata|,
@@ -1087,13 +1152,22 @@ under the id `0`.  There is nothing registered, so far.
     land_lahn_leun_states_sm = [197.0, ..., 197.0]
     land_lahn_marb_states_sm = [1.0, 2.0, ..., 12.0, 13.0]
     land_lahn_kalk_states_sm_series = [[nan, ..., nan]]
+    sm_headwaters = [[nan], [nan]]
+    lag_streams = [1.0, 1.0, 1.0]
     dill_assl_nodes_sim_series = [nan]
+    sim_headwaters = [[nan], [nan]]
 
     Besides the "official" way for retrieving information (which we sometimes call the
     "getitem style"), some sequences types (namely those derived from |FactorSequence|
     and |FluxSequence|) also allow retrieving information in the so-called "setitem
     style" via the methods |HydPyServer.GET_update_outputitemvalues| and
-    |HydPyServer.GET_query_outputitemvalues|:
+    |HydPyServer.GET_query_outputitemvalues|.  There is no separate XML element for
+    such "output items".  Instead, the server treats all |SetItem| objects (defined
+    under `setitems`) that address factor or flux sequences this way.  This option and
+    all methods for handling output items are deprecated and will be removed in *HydPy*
+    8.0.  Define such items under `getitems` with the level `device` or `subunit`
+    instead, which leads to equally structured results and works for more types of
+    variables:
 
     >>> test("query_outputitemvalues", id_="0")
     Traceback (most recent call last):
@@ -1164,6 +1238,7 @@ under the id `0`.  There is nothing registered, so far.
     land_lahn_leun_states_sm = [100.341052, ..., 100.0]
     ...
     dill_assl_nodes_sim_series = [5.508952]
+    sim_headwaters = [[5.50895...], [12.69813...]]
     >>> test("update_outputitemvalues", id_="0")
     <BLANKLINE>
     >>> test("query_outputitemvalues", id_="0")
@@ -1434,7 +1509,10 @@ registered under the id `0`.  There is nothing registered, so far.
     land_lahn_leun_states_sm = [138.31396...]
     land_lahn_marb_states_sm = [99.27505...]
     land_lahn_kalk_states_sm_series = [[nan, ...], [nan, ...], ..., [nan, ...]]
+    sm_headwaters = [[nan, nan, nan, nan, nan], [nan, nan, nan, nan, nan]]
+    lag_streams = [0.0, 0.417, 0.583]
     dill_assl_nodes_sim_series = [nan, nan, nan, nan, nan]
+    sim_headwaters = [[nan, nan, nan, nan, nan], [nan, nan, nan, nan, nan]]
 
     In contrast to running a single simulation via method |run_simulation|, the *HydPy*
     server does (usually) not write calculated time series automatically.  Instead, one
@@ -1614,9 +1692,10 @@ method `GET_query_outputcontroldir`, the following error occurred: Nothing regis
 under the id `0`.  There is nothing registered, so far.
 
     As mentioned above, the time axis is the first axis of all time series returned in
-    the "getitem style" when using the `python` format.  We perform a simulation run
-    over the complete initialisation period and compare the returned soil moisture
-    series of the 14 zones of element `land_lahn_kalk` with the original data:
+    the "getitem style" for the level `separate` when using the `python` format.  We
+    perform a simulation run over the complete initialisation period and compare the
+    returned soil moisture series of the 14 zones of element `land_lahn_kalk` with the
+    original data:
 
     >>> test("register_simulationdates", id_="0",
     ...      data=("firstdate_sim = 1996-01-01\\n"
@@ -1640,6 +1719,12 @@ under the id `0`.  There is nothing registered, so far.
     sm = [[...]]
     >>> sm_original = numpy.array(eval(result.split(" = ")[1]))
     >>> assert numpy.allclose(sm_returned, sm_original, rtol=0.0, atol=1e-6)
+
+    For the |GetItem| object `sm_headwaters`, which averages the soil moisture of the
+    zones of each headwater element, the time axis is the last axis:
+
+    >>> numpy.array(eval(name2value["sm_headwaters"])).shape
+    (2, 5)
 
     To close the *HydPy* server, call |HydPyServer.GET_close_server|:
 
@@ -1746,7 +1831,11 @@ decode byte 0xff in position 0: invalid start byte
     land_lahn_leun_states_sm: ["land_lahn_leun_0", ..., "land_lahn_leun_9"]
     land_lahn_marb_states_sm: ["land_lahn_marb_0", ..., "land_lahn_marb_12"]
     land_lahn_kalk_states_sm_series: ["land_lahn_kalk_0", ..., "land_lahn_kalk_13"]
+    sm_headwaters: ["land_dill_assl", "land_lahn_marb"]
+    lag_streams: ["stream_dill_assl_lahn_leun", "stream_lahn_leun_lahn_kalk", \
+"stream_lahn_marb_lahn_leun"]
     dill_assl_nodes_sim_series: "dill_assl"
+    sim_headwaters: ["dill_assl", "lahn_marb"]
 
     The metadata of each exchange item becomes a JSON object, whose values are always
     strings:
@@ -1800,6 +1889,18 @@ decode byte 0xff in position 0: invalid start byte
     sfcf_3: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
     k4: 10.0
 
+    As long as no simulation dates have been activated, the simulation period is
+    identical to the initialisation period.  Then, the time series returned in all
+    styles cover the complete initialisation period:
+
+    >>> test_json("update_getitemvalues", id_="2")
+    >>> test_json("query_getitemvalues", id_="2")  # doctest: +ELLIPSIS
+    land_dill_assl_factors_contriarea: NaN
+    ...
+    lag_streams: [0.0, 0.417, 0.583]
+    dill_assl_nodes_sim_series: [NaN, NaN, NaN, NaN, NaN]
+    sim_headwaters: [[NaN, NaN, NaN, NaN, NaN], [NaN, NaN, NaN, NaN, NaN]]
+
     Apart from the data format, everything works as explained above.  We repeat the
     simulation run discussed above, now with JSON data:
 
@@ -1820,6 +1921,7 @@ decode byte 0xff in position 0: invalid start byte
     land_dill_assl_fluxes_qt: 5.5089...
     ...
     dill_assl_nodes_sim_series: [5.5089...]
+    sim_headwaters: [[5.5089...], [12.6981...]]
     >>> test_json("update_outputitemvalues", id_="0")
     >>> test_json("query_outputitemvalues", id_="0")  # doctest: +ELLIPSIS
     swe_headwaters: [[0.0742...], [0.0]]
@@ -1875,6 +1977,21 @@ decode byte 0xff in position 0: invalid start byte
     ...            "states.sm.series")
     >>> test_json("evaluate", data={"sm_1": f"{sm_kalk}[:3, 1].round(6).tolist()"})
     sm_1: "[97.096255, 96.972113, 96.858615]"
+
+    The |GetItem| object `sm_headwaters` works on the level `device`.  Hence, its first
+    axis corresponds to both headwater elements, and its values are averages over all
+    zones of the respective element:
+
+    >>> sm = test_json("query_getitemvalues", id_="1",
+    ...                return_result=True)["sm_headwaters"]
+    >>> len(sm), len(sm[0])
+    (2, 3)
+    >>> print_vector(sm[0])
+    211.323483, 211.044551, 210.733409
+    >>> sm_dill = f"{sequences}.states.sm"
+    >>> test_json("evaluate", data={
+    ...     "sm_0": f"{sm_dill}.average_series()[:3].round(6).tolist()"})
+    sm_0: "[211.323483, 211.044551, 210.733409]"
 
     >>> test_json("close_server")
     >>> process.kill()
@@ -2145,7 +2262,11 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
 
     def GET_query_outputitemtypes(self) -> None:
         """Get the types of all current exchange items supposed to return the values or
-        series of |FactorSequence| or |FluxSequence| objects in the "setitem style"."""
+        series of |FactorSequence| or |FluxSequence| objects in the "setitem style".
+
+        Deprecated (see the main documentation on class |HydPyServer|).  Will be
+        removed in *HydPy* 8.0.
+        """
         for item in self.state.outputitems:
             self._outputs[item.name] = self._get_query_itemtype(item)
 
@@ -2154,9 +2275,8 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         |Parameter| or |Sequence_| objects or the time series of |IOSequence|
         objects in the "getitem style"."""
         for item in self.state.getitems:
-            type_ = self._get_query_itemtype(item)
-            for name, _ in item.yield_name2value():
-                self._outputs[name] = type_
+            for name, _ in item.yield_name2subnames():
+                self._outputs[name] = self._get_query_itemtype(item)
 
     def GET_query_itemsubnames(self) -> None:
         """Get names (suitable as IDs) describing the individual values of all current
@@ -2192,7 +2312,11 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
     def GET_query_outputitemnames(self) -> None:
         """Get names (suitable as IDs) describing the individual values of all current
         exchange objects supposed to return the values of or series of |FactorSequence|
-        or |FluxSequence| objects in the "setitem style"."""
+        or |FluxSequence| objects in the "setitem style".
+
+        Deprecated (see the main documentation on class |HydPyServer|).  Will be
+        removed in *HydPy* 8.0.
+        """
         self._query_changeitemsubnames(self.state.outputitems)
 
     def GET_query_getitemsubnames(self) -> None:
@@ -2201,7 +2325,10 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         objects or the time series of |IOSequence| objects in the "getitem style"."""
         for item in self.state.getitems:
             for name, subnames in item.yield_name2subnames():
-                self._outputs[name] = subnames
+                if self._json or (item.level == "separate"):
+                    self._outputs[name] = subnames
+                else:
+                    self._outputs[name] = f"[{', '.join(subnames)}]"
 
     def _query_changeitemsubnames(self, items: Iterable[itemtools.ChangeItem]) -> None:
         for item in items:
@@ -2244,7 +2371,11 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
     def GET_query_outputitemmetadata(self) -> None:
         """Get the metadata of all current exchange items supposed to return the values
         or series of |FactorSequence| or |FluxSequence| objects in the "setitem
-        style"."""
+        style".
+
+        Deprecated (see the main documentation on class |HydPyServer|).  Will be
+        removed in *HydPy* 8.0.
+        """
         self._query_changeitemmetadata(self.state.outputitems)
 
     def GET_query_getitemmetadata(self) -> None:
@@ -2362,7 +2493,11 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
     def GET_query_initialoutputitemvalues(self) -> None:
         """Get the initial values of all current exchange items supposed to return the
         values or sequences of |FactorSequence| or |FluxSequence| objects in the
-        "setitem style"."""
+        "setitem style".
+
+        Deprecated (see the main documentation on class |HydPyServer|).  Will be
+        removed in *HydPy* 8.0.
+        """
         for name, value in self.state.initialoutputitemvalues.items():
             self._outputs[name] = self._array2output(value)
 
@@ -2373,6 +2508,9 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
 
         Implemented as a workaround to support `OpenDA`_.  Better use method
         |HydPyServer.GET_query_initialoutputitemvalues|.
+
+        Deprecated (see the main documentation on class |HydPyServer|).  Will be
+        removed in *HydPy* 8.0.
         """
         state = self.state
         state.outputitemvalues[self._id] = state.initialoutputitemvalues.copy()
@@ -2389,7 +2527,7 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
             return value
         if isinstance(value, float):
             return objecttools.repr_(value)
-        if name in self.state.getitemseriesnames:
+        if name in self.state.timefirstseriesnames:
             array = numpy.moveaxis(numpy.array(value), -1, 0)
             return objecttools.repr_list(array.tolist())
         return objecttools.repr_list(value)
@@ -2579,7 +2717,11 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
 
     def GET_update_outputitemvalues(self) -> None:
         """Convert the current |FactorSequence| and |FluxSequence| values or series to
-        output item values (when necessary) and register them under the given `id`."""
+        output item values (when necessary) and register them under the given `id`.
+
+        Deprecated (see the main documentation on class |HydPyServer|).  Will be
+        removed in *HydPy* 8.0.
+        """
         item2value = {}
         for item in self.state.outputitems:
             item.extract_values()
@@ -2587,7 +2729,11 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
         self.state.outputitemvalues[self._id] = item2value
 
     def GET_query_outputitemvalues(self) -> None:
-        """Return the output item values registered under the given `id`."""
+        """Return the output item values registered under the given `id`.
+
+        Deprecated (see the main documentation on class |HydPyServer|).  Will be
+        removed in *HydPy* 8.0.
+        """
         item2value = self._get_registered_content(self.state.outputitemvalues)
         for item, value in item2value.items():
             self._outputs[item] = self._array2output(value)
@@ -2685,11 +2831,13 @@ method `evaluate` if you have started the `HydPy Server` in debugging mode.
 
         For |GetItem| objects observing time series, method
         |HydPyServer.GET_update_getitemvalues| registers only the values within the
-        current simulation period.
+        current simulation period, which is identical to the initialisation period as
+        long as no other simulation dates have been activated.
         """
+        idx1, idx2 = hydpy.pub.timegrids.simindices
         item2value = {}
         for item in self.state.getitems:
-            for name, value in item.yield_name2value(self.state.idx1, self.state.idx2):
+            for name, value in item.yield_name2value(idx1, idx2):
                 item2value[name] = value
         self.state.getitemvalues[self._id] = item2value
 
@@ -2888,6 +3036,10 @@ to switch.
         load_conditions=objecttools.value2bool("load_conditions", load_conditions),
         load_series=objecttools.value2bool("load_series", load_series),
     )
+    with warnings.catch_warnings():
+        if not sys.warnoptions:
+            warnings.simplefilter("default", exceptiontools.HydPyDeprecationWarning)
+        _check_outputitems(HydPyServer.state.outputitems)
 
     class _HTTPServer(_HTTPServerBase):
         debugmode = debugging == "enable"

@@ -218,15 +218,15 @@
             <hland_96>
                 <inputs>
                     <t.series>
-                        <selections>headwaters</selections>
                         <name>t_headwaters</name>
+                        <selections>headwaters</selections>
                         <level>device</level>
                     </t.series>
                 </inputs>
             </hland_96>
             <hland_96>
                 <factors>
-                    <swe.series>
+                    <swe.series> <!--deprecated (use "getitems" instead)-->
                         <selections>headwaters</selections>
                         <name>swe_headwaters</name>
                         <level>device</level>
@@ -254,8 +254,8 @@
                         <control.rfcf/>
                     </sfcf>
                     <sfcf>
-                        <selections>catchment_lahn_kalk</selections>
                         <name>sfcf_3</name>
+                        <selections>catchment_lahn_kalk</selections>
                         <level>subunit</level>
                         <init>
                             0.1 0.2 0.1 0.2 0.1 0.2 0.1 0.2
@@ -302,11 +302,33 @@
                     <sm.series>
                         <selections>catchment_lahn_kalk</selections>
                     </sm.series>
+                    <sm.series>
+                        <name>sm_headwaters</name>
+                        <selections>headwaters</selections>
+                        <level>device</level>
+                        <metadata key="unit" value="mm"/>
+                    </sm.series>
                 </states>
             </hland_96>
+            <musk_classic>
+                <control>
+                    <nmbsegments>
+                        <name>lag_streams</name>
+                        <level>device</level>
+                        <keyword>lag</keyword>
+                    </nmbsegments>
+                </control>
+            </musk_classic>
             <nodes>
                 <selections>gauge_dill_assl</selections>
-                <sim.series/>
+                <sim.series>
+                    <level>separate</level>
+                </sim.series>
+                <sim.series>
+                    <name>sim_headwaters</name>
+                    <selections>headwaters</selections>
+                    <level>device</level>
+                </sim.series>
             </nodes>
         </getitems>
     </exchange>

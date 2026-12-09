@@ -138,7 +138,7 @@ namespace = (
     "{https://github.com/hydpy-dev/hydpy/releases/download/your-hydpy-version/"
     "HydPyConfigBase.xsd}"
 )
-_ITEMGROUP2ITEMCLASS = {
+_ITEMGROUP2ITEMCLASS: dict[str, Any] = {
     "setitems": itemtools.SetItem,
     "additems": itemtools.AddItem,
     "multiplyitems": itemtools.MultiplyItem,
@@ -1974,6 +1974,11 @@ class XMLExchange(XMLBase):
         """Return all items for querying the current values or the complete time
         series of sequences in the "setitem" style.
 
+        Defining |SetItem| objects for querying factor or flux sequences is deprecated
+        and will not be supported by *HydPy* 8.0 anymore.  Define |GetItem| objects
+        with the level `device` or `subunit` instead (see property
+        |XMLExchange.getitems|).
+
         >>> from hydpy.core.testtools import prepare_full_example_1
         >>> prepare_full_example_1()
 
@@ -2014,6 +2019,9 @@ class XMLExchange(XMLBase):
         fluxes_qt_series
         states_sm
         states_sm_series
+        states_sm_series
+        control_nmbsegments
+        nodes_sim_series
         nodes_sim_series
         """
         return self._get_items_of_certain_item_types(
@@ -2296,9 +2304,8 @@ class XMLVar(XMLSelector):
         land_lahn_leun k(0.005948) k4(0.059481)
         land_lahn_marb k(0.005325) k4(0.053247)
 
-        The final three examples focus on |GetItem| objects.  One |GetItem| object
-        queries the actual values of the |hland_states.SM| states of all relevant
-        elements:
+        The final examples focus on |GetItem| objects.  One |GetItem| object queries
+        the actual values of the |hland_states.SM| states of all relevant elements:
 
         >>> var = interface.exchange.itemgroups[5].models[0].subvars[2].vars[0]
         >>> hp.elements.land_dill_assl.model.sequences.states.sm = 1.0
@@ -2333,8 +2340,8 @@ class XMLVar(XMLSelector):
         land_dill_assl_fluxes_qt 1.0
         land_dill_assl_fluxes_qt_series [2.0, 2.0, 2.0, 2.0, 2.0]
 
-        Last but not least, one |GetItem| queries the simulated time series values
-        available through node `dill_assl`:
+        One |GetItem| object queries the simulated time series values available through
+        node `dill_assl`:
 
         >>> var = interface.exchange.itemgroups[5].nodes[0].vars[0]
         >>> hp.nodes.dill_assl.sequences.sim.series = range(5)
@@ -2344,6 +2351,43 @@ class XMLVar(XMLSelector):
         >>> for name, target in var.item.yield_name2value(2, 4):
         ...     print(name, target)
         dill_assl_nodes_sim_series [2.0, 3.0]
+
+        All |GetItem| objects discussed so far work on the level `separate`, which is
+        the default.  Hence, they return the original values of each device separately
+        under automatically generated names.  For the levels `device` and `subunit`, a
+        |GetItem| object combines the values of all devices under the name given in the
+        XML file instead:
+
+        >>> var = interface.exchange.itemgroups[5].nodes[0].vars[1]
+        >>> var.item
+        GetItem(name="sim_headwaters", master="nodes", target="nodes.sim.series", \
+level="device")
+        >>> hp.nodes.lahn_marb.sequences.sim.series = range(5, 10)
+        >>> for name, target in var.item.yield_name2value():
+        ...     print(name, target)
+        sim_headwaters [[0.0, 1.0, 2.0, 3.0, 4.0], [5.0, 6.0, 7.0, 8.0, 9.0]]
+
+        Hence, these levels require defining a name:
+
+        >>> var.root.remove(var.find("name"))
+        >>> var.item
+        Traceback (most recent call last):
+        ...
+        ValueError: The XML configuration file defines the aggregation level `device` \
+but no name for a GetItem with target `nodes.sim.series`.
+
+        |GetItem| objects also support querying the values of parameter-specific
+        keyword arguments (for all levels except `subunit`):
+
+        >>> var = interface.exchange.itemgroups[5].models[1].subvars[0].vars[0]
+        >>> var.item
+        GetItem(name="lag_streams", master="musk_classic", \
+target="control.nmbsegments", keyword="lag", level="device")
+        >>> for element in hp.elements.river:
+        ...     element.model.parameters.control.nmbsegments(lag=2.0)
+        >>> for name, target in var.item.yield_name2value():
+        ...     print(name, target)
+        lag_streams [2.0, 2.0, 2.0]
 
         All exchange items support defining an arbitrary number of `metadata` elements,
         each consisting of a key and a value.  They are available via the attribute
@@ -2393,7 +2437,8 @@ without the attribute `value` for the SetItem `lag` with target `control.nmbsegm
         itemtype = _ITEMGROUP2ITEMCLASS[itemgroup]
         if itemgroup == "getitems":
             return self._get_getitem(target, master, itemtype)
-        return self._get_changeitem(target, master, itemtype)
+        item: itemtools.ChangeItem = self._get_changeitem(target, master, itemtype)
+        return item
 
     def _get_getitem(
         self, target: str, master: str, itemtype: type[itemtools.GetItem]
@@ -2403,10 +2448,23 @@ without the attribute `value` for the SetItem `lag` with target `control.nmbsegm
             name = cast(Name, "?")
         else:
             name = cast(Name, xmlelement.text)
+        xmlelement = self.find("level", optional=True)
+        if xmlelement is None or xmlelement.text is None:
+            level = "separate"
+        else:
+            level = xmlelement.text
+        if (level != "separate") and (name == "?"):
+            raise ValueError(
+                f"The XML configuration file defines the aggregation level `{level}` "
+                f"but no name for a {itemtype.__name__} with target `{target}`."
+            )
+        keyword = self.find("keyword", optional=True)
         item = itemtype(
             name=name,
             master=master,
             target=target,
+            level=cast(itemtools.GetLevelType, level),
+            keyword=None if keyword is None else keyword.text,
             metadata=self._get_metadata(name=name, target=target, itemtype=itemtype),
         )
         self._collect_variables(item)
@@ -2951,8 +3009,8 @@ class XSDWriter:
 
     @classmethod
     def get_keyworditemsinsertion(cls, indent: int) -> str:
-        """Return a string defining additional types that support modifying parameter
-        values by specific keyword arguments.
+        """Return a string defining additional types that support modifying or querying
+        parameter values by specific keyword arguments.
 
         >>> from hydpy.exe.xmltools import XSDWriter
         >>> print(XSDWriter.get_keyworditemsinsertion(1))  # doctest: +ELLIPSIS
@@ -2966,6 +3024,18 @@ class XSDWriter:
             <complexType name="hland_control_sfdist_setitemType">
                 <complexContent>
                     <extension base="hpcb:setitemType">
+                        <sequence>
+                            <element name="keyword"
+                                     type="hpcb:hland_control_sfdist_keywordType"
+                                     minOccurs = "0"/>
+                        </sequence>
+                    </extension>
+                </complexContent>
+            </complexType>
+        <BLANKLINE>
+            <complexType name="hland_control_sfdist_getitemType">
+                <complexContent>
+                    <extension base="hpcb:getitemType">
                         <sequence>
                             <element name="keyword"
                                      type="hpcb:hland_control_sfdist_keywordType"
@@ -2999,21 +3069,27 @@ class XSDWriter:
                                 f"{blanks}    </restriction>",
                                 f"{blanks}</simpleType>",
                                 "",
-                                f'{blanks}<complexType name="{prefix}setitemType">',
-                                f"{blanks}    <complexContent>",
-                                f'{blanks}        <extension base="hpcb:setitemType">',
-                                f"{blanks}            <sequence>",
-                                f'{blanks}                <element name="keyword"',
-                                f"{blanks}                         "
-                                f'type="hpcb:{prefix}keywordType"',
-                                f'{blanks}                         minOccurs = "0"/>',
-                                f"{blanks}            </sequence>",
-                                f"{blanks}        </extension>",
-                                f"{blanks}    </complexContent>",
-                                f"{blanks}</complexType>",
-                                "",
                             ]
                         )
+                        for type_ in ("setitemType", "getitemType"):
+                            subs.extend(
+                                [
+                                    f'{blanks}<complexType name="{prefix}{type_}">',
+                                    f"{blanks}    <complexContent>",
+                                    f'{blanks}        <extension base="hpcb:{type_}">',
+                                    f"{blanks}            <sequence>",
+                                    f'{blanks}                <element name="keyword"',
+                                    f"{blanks}                         "
+                                    f'type="hpcb:{prefix}keywordType"',
+                                    f"{blanks}                         "
+                                    f'minOccurs = "0"/>',
+                                    f"{blanks}            </sequence>",
+                                    f"{blanks}        </extension>",
+                                    f"{blanks}    </complexContent>",
+                                    f"{blanks}</complexType>",
+                                    "",
+                                ]
+                            )
         return "\n".join(subs)
 
     @staticmethod
@@ -3358,16 +3434,13 @@ class XSDWriter:
             for series in seriesflags:
                 name = f"{var.name}.series" if series else var.name
                 subs.append(f'{blanks1}            <element name="{name}"')
-                if itemgroup == "setitems":
+                if itemgroup in ("setitems", "getitems"):
+                    type_ = f"{itemgroup[:-1]}Type"
                     if cls._get_exchangeablekeywords(var):
                         type_ = (
                             f"{model.name.split('_')[0]}_{subgroup.name}_"
-                            f"{var.name}_setitemType"
+                            f"{var.name}_{type_}"
                         )
-                    else:
-                        type_ = "setitemType"
-                elif itemgroup == "getitems":
-                    type_ = "getitemType"
                 else:
                     type_ = f"{model.name}_mathitemType"
                 subs.append(f'{blanks2}type="hpcb:{type_}"')

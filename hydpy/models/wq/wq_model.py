@@ -1296,14 +1296,14 @@ class Calc_WettedPerimeters_V1(modeltools.Method):
       .. math::
         WettedPerimeters_i = \begin{cases}
         0 &|\ d < 0 \\
-        W_B + 2 \cdot d \cdot \sqrt{S_S^2 + 1} &|\ 0 \leq d < H_T \\
-        W_B + 2 \cdot H_T \cdot \sqrt{S_S^2 + 1} + 2 \cdot (d - H_T) &|\ H_T \leq d \\
+        W + P' \cdot d &|\ 0 \leq d < H \\
+        W + P' \cdot H + 2 \cdot (d - H) &|\ H \leq d
         \end{cases}
         \\ \\
         d = WaterDepth - BottomDepth_i \\
-        H_T = TrapezeHeights_i \\
-        W_B = BottomWidths_i \\
-        S_S = SideSlopes_i
+        H = TrapezeHeights_i \\
+        W = BottomWidths_i \\
+        P' = PerimeterDerivatives_i
 
     Examples:
 
@@ -1314,6 +1314,7 @@ class Calc_WettedPerimeters_V1(modeltools.Method):
         >>> def test():
         ...     derived.bottomdepths.update()
         ...     derived.trapezeheights.update()
+        ...     derived.perimeterderivatives.update()
         ...     for d in [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]:
         ...         factors.waterdepth = d
         ...         model.calc_wettedperimeters_v1()
@@ -1393,12 +1394,12 @@ class Calc_WettedPerimeters_V1(modeltools.Method):
         4.0: 10.0, 6.472136, 6.472136
     """
 
-    CONTROLPARAMETERS = (
-        wq_control.NmbTrapezes,
-        wq_control.BottomWidths,
-        wq_control.SideSlopes,
+    CONTROLPARAMETERS = (wq_control.NmbTrapezes, wq_control.BottomWidths)
+    DERIVEDPARAMETERS = (
+        wq_derived.BottomDepths,
+        wq_derived.TrapezeHeights,
+        wq_derived.PerimeterDerivatives,
     )
-    DERIVEDPARAMETERS = (wq_derived.BottomDepths, wq_derived.TrapezeHeights)
     REQUIREDSEQUENCES = (wq_factors.WaterDepth,)
     RESULTSEQUENCES = (wq_factors.WettedPerimeters,)
 
@@ -1415,17 +1416,11 @@ class Calc_WettedPerimeters_V1(modeltools.Method):
             else:
                 ht: float = der.trapezeheights[i]
                 wb: float = con.bottomwidths[i]
-                ss: float = con.sideslopes[i]
+                dp: float = der.perimeterderivatives[i]
                 if d < ht:
-                    fac.wettedperimeters[i] = wb + 2.0 * d * modelutils.root2(
-                        modelutils.power2(ss) + 1.0
-                    )
+                    fac.wettedperimeters[i] = wb + dp * d
                 else:
-                    fac.wettedperimeters[i] = (
-                        wb
-                        + 2.0 * ht * modelutils.root2(modelutils.power2(ss) + 1.0)
-                        + 2.0 * (d - ht)
-                    )
+                    fac.wettedperimeters[i] = wb + dp * ht + 2.0 * (d - ht)
 
 
 class Calc_FlowPerimeters_V1(modeltools.Method):
@@ -2928,6 +2923,7 @@ class Use_WaterDepth_V2(modeltools.SetAutoMethod):
         wq_derived.BottomDepths,
         wq_derived.TrapezeHeights,
         wq_derived.SlopeWidths,
+        wq_derived.PerimeterDerivatives,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,
@@ -3332,6 +3328,7 @@ class Use_WaterLevel_V2(modeltools.SetAutoMethod):
         wq_derived.BottomDepths,
         wq_derived.TrapezeHeights,
         wq_derived.SlopeWidths,
+        wq_derived.PerimeterDerivatives,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,

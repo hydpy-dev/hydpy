@@ -243,7 +243,7 @@ class Calc_SunsetHourAngle_V1(modeltools.Method):
     r"""Calculate the sunset hour angle according to :cite:t:`ref-Allen1998`.
 
     Basic equation (:cite:t:`ref-Allen1998`, equation 25):
-      :math:`SunsetHourAngle = arccos(-tan(LatitudeRad) \cdot tan(SolarDeclination))`
+      :math:`SunsetHourAngle = arccos(-TanLatitude \cdot tan(SolarDeclination))`
 
     Example:
 
@@ -253,14 +253,15 @@ class Calc_SunsetHourAngle_V1(modeltools.Method):
         >>> parameterstep()
         >>> derived.doy.shape = 1
         >>> derived.doy(246)
-        >>> derived.latituderad(-.35)
+        >>> derived.latituderad(-0.35)
+        >>> derived.tanlatitude.update()
         >>> factors.solardeclination = 0.12
         >>> model.calc_sunsethourangle_v1()
         >>> factors.sunsethourangle
         sunsethourangle(1.526767)
     """
 
-    DERIVEDPARAMETERS = (meteo_derived.LatitudeRad,)
+    DERIVEDPARAMETERS = (meteo_derived.TanLatitude,)
     REQUIREDSEQUENCES = (meteo_factors.SolarDeclination,)
     RESULTSEQUENCES = (meteo_factors.SunsetHourAngle,)
 
@@ -269,7 +270,7 @@ class Calc_SunsetHourAngle_V1(modeltools.Method):
         der = model.parameters.derived.fastaccess
         fac = model.sequences.factors.fastaccess
         fac.sunsethourangle = modelutils.acos(
-            -modelutils.tan(der.latituderad) * modelutils.tan(fac.solardeclination)
+            -der.tanlatitude * modelutils.tan(fac.solardeclination)
         )
 
 
@@ -354,8 +355,8 @@ class Calc_TimeOfSunrise_TimeOfSunset_V1(modeltools.Method):
 
     Basic equations:
       :math:`TimeOfSunset^* = \frac{12}{Pi} \cdot acos \left(
-      tan(SolarDeclination) \cdot tan(LatitudeRad) +
-      \frac{0.0145}{cos(SolarDeclination) \cdot cos(LatitudeRad)} \right)`
+      tan(SolarDeclination) \cdot TanLatitude +
+      \frac{0.0145}{cos(SolarDeclination) \cdot CosLatitude} \right)`
 
       :math:`\delta = \frac{4 \cdot (UTCLongitude - Longitude)}{60}`
 
@@ -374,7 +375,8 @@ class Calc_TimeOfSunrise_TimeOfSunset_V1(modeltools.Method):
         >>> longitude(10.0)
         >>> derived.utclongitude(15.0)
         >>> derived.latituderad(0.9)
-
+        >>> derived.coslatitude.update()
+        >>> derived.tanlatitude.update()
 
         The sunshine duration varies between seven hours at the winter solstice and 16
         hours at the summer solstice:
@@ -394,7 +396,11 @@ class Calc_TimeOfSunrise_TimeOfSunset_V1(modeltools.Method):
     """
 
     CONTROLPARAMETERS = (meteo_control.Longitude,)
-    DERIVEDPARAMETERS = (meteo_derived.LatitudeRad, meteo_derived.UTCLongitude)
+    DERIVEDPARAMETERS = (
+        meteo_derived.UTCLongitude,
+        meteo_derived.CosLatitude,
+        meteo_derived.TanLatitude,
+    )
     FIXEDPARAMETERS = (meteo_fixed.Pi,)
     REQUIREDSEQUENCES = (meteo_factors.SolarDeclination,)
     RESULTSEQUENCES = (meteo_factors.TimeOfSunrise, meteo_factors.TimeOfSunset)
@@ -406,10 +412,8 @@ class Calc_TimeOfSunrise_TimeOfSunset_V1(modeltools.Method):
         fix = model.parameters.fixed.fastaccess
         fac = model.sequences.factors.fastaccess
         fac.timeofsunrise = (12.0 / fix.pi) * modelutils.acos(
-            modelutils.tan(fac.solardeclination) * modelutils.tan(der.latituderad)
-            + 0.0145
-            / modelutils.cos(fac.solardeclination)
-            / modelutils.cos(der.latituderad)
+            modelutils.tan(fac.solardeclination) * der.tanlatitude
+            + 0.0145 / modelutils.cos(fac.solardeclination) / der.coslatitude
         )
         fac.timeofsunset = 24.0 - fac.timeofsunrise
         dt: float = (der.utclongitude - con.longitude) * 4.0 / 60.0
@@ -423,14 +427,14 @@ class Calc_ExtraterrestrialRadiation_V1(modeltools.Method):
     Basic equation for daily simulation steps (:cite:t:`ref-Allen1998`, equation 21):
       :math:`ExternalTerrestrialRadiation =
       \frac{SolarConstant}{Pi} \cdot EarthSunDistance \cdot (
-      SunsetHourAngle \cdot sin(LatitudeRad) \cdot sin(SolarDeclination) +
-      cos(LatitudeRad) \cdot cos(SolarDeclination) \cdot sin(SunsetHourAngle))`
+      SunsetHourAngle \cdot SinLatitude \cdot sin(SolarDeclination) +
+      CosLatitude \cdot cos(SolarDeclination) \cdot sin(SunsetHourAngle))`
 
     Basic equation for subdaily steps (:cite:t:`ref-Allen1998`, eq. 28 to 30):
       :math:`ExternalTerrestrialRadiation =
       \frac{12 \cdot SolarConstant}{Pi \cdot Hours} \cdot EarthSunDistance \cdot \Big(
-      (\omega_2 - \omega_1) \cdot sin(LatitudeRad) \cdot sin(SolarDeclination) +
-      cos(LatitudeRad) \cdot cos(SolarDeclination) \cdot (sin(\omega_2) -
+      (\omega_2 - \omega_1) \cdot SinLatitude \cdot sin(SolarDeclination) +
+      CosLatitude \cdot cos(SolarDeclination) \cdot (sin(\omega_2) -
       sin(\omega_1)) \Big)`
 
       :math:`\omega_1 = SolarTimeAngle - Pi \cdot Days`
@@ -446,6 +450,8 @@ class Calc_ExtraterrestrialRadiation_V1(modeltools.Method):
         >>> parameterstep()
         >>> derived.days(1)
         >>> derived.latituderad(-0.35)
+        >>> derived.sinlatitude.update()
+        >>> derived.coslatitude.update()
         >>> factors.earthsundistance = 0.985
         >>> factors.solardeclination = 0.12
         >>> factors.sunsethourangle = 1.527
@@ -533,7 +539,8 @@ class Calc_ExtraterrestrialRadiation_V1(modeltools.Method):
     DERIVEDPARAMETERS = (
         meteo_derived.Days,
         meteo_derived.Hours,
-        meteo_derived.LatitudeRad,
+        meteo_derived.SinLatitude,
+        meteo_derived.CosLatitude,
     )
     REQUIREDSEQUENCES = (
         meteo_factors.SolarTimeAngle,
@@ -563,11 +570,11 @@ class Calc_ExtraterrestrialRadiation_V1(modeltools.Method):
                 ) * (
                     (
                         (omega2 - omega1)
-                        * modelutils.sin(der.latituderad)
+                        * der.sinlatitude
                         * modelutils.sin(fac.solardeclination)
                     )
                     + (
-                        modelutils.cos(der.latituderad)
+                        der.coslatitude
                         * modelutils.cos(fac.solardeclination)
                         * (modelutils.sin(omega2) - modelutils.sin(omega1))
                     )
@@ -578,11 +585,11 @@ class Calc_ExtraterrestrialRadiation_V1(modeltools.Method):
             ) * (
                 (
                     fac.sunsethourangle
-                    * modelutils.sin(der.latituderad)
+                    * der.sinlatitude
                     * modelutils.sin(fac.solardeclination)
                 )
                 + (
-                    modelutils.cos(der.latituderad)
+                    der.coslatitude
                     * modelutils.cos(fac.solardeclination)
                     * modelutils.sin(fac.sunsethourangle)
                 )
@@ -596,8 +603,8 @@ class Calc_ExtraterrestrialRadiation_V2(modeltools.Method):
     Basic equation:
       :math:`ExternalTerrestrialRadiation =
       \frac{SolarConstant \cdot EarthSunDistance \cdot (
-      SunsetHourAngle \cdot sin(LatitudeRad) \cdot sin(SolarDeclination) +
-      cos(LatitudeRad) \cdot cos(SolarDeclination) \cdot sin(SunsetHourAngle)
+      SunsetHourAngle \cdot SinLatitude \cdot sin(SolarDeclination) +
+      CosLatitude \cdot cos(SolarDeclination) \cdot sin(SunsetHourAngle)
       )}{PI}`
 
       :math:`SunsetHourAngle = (TimeOfSunset - TimeOfSunset) \cdot Pi / 24`
@@ -610,6 +617,8 @@ class Calc_ExtraterrestrialRadiation_V2(modeltools.Method):
         >>> from hydpy.models.meteo import *
         >>> parameterstep()
         >>> derived.latituderad(0.9)
+        >>> derived.sinlatitude.update()
+        >>> derived.coslatitude.update()
 
         The sunshine duration varies between seven hours at the winter solstice and 16
         hours at summer solstice, corresponding to mean daily radiations of 70 and
@@ -632,7 +641,7 @@ class Calc_ExtraterrestrialRadiation_V2(modeltools.Method):
         extraterrestrialradiation(514.367012)
     """
 
-    DERIVEDPARAMETERS = (meteo_derived.LatitudeRad,)
+    DERIVEDPARAMETERS = (meteo_derived.SinLatitude, meteo_derived.CosLatitude)
     FIXEDPARAMETERS = (meteo_fixed.Pi, meteo_fixed.SolarConstant)
     REQUIREDSEQUENCES = (
         meteo_factors.SolarDeclination,
@@ -652,11 +661,9 @@ class Calc_ExtraterrestrialRadiation_V2(modeltools.Method):
         flu.extraterrestrialradiation = (
             fix.solarconstant * fac.earthsundistance / fix.pi
         ) * (
-            sunsethourangle
-            * modelutils.sin(fac.solardeclination)
-            * modelutils.sin(der.latituderad)
+            sunsethourangle * modelutils.sin(fac.solardeclination) * der.sinlatitude
             + modelutils.cos(fac.solardeclination)
-            * modelutils.cos(der.latituderad)
+            * der.coslatitude
             * modelutils.sin(sunsethourangle)
         )
 

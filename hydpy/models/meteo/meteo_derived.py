@@ -1,5 +1,7 @@
 # pylint: disable=missing-module-docstring
 
+import math
+
 import numpy
 
 import hydpy
@@ -137,3 +139,95 @@ class LatitudeRad(parametertools.Parameter):
         """
         pars = self.subpars.pars
         self.value = pars.fixed.pi / 180.0 * pars.control.latitude
+
+
+class SinLatitude(parametertools.Parameter):
+    """The sine of the latitude [-]."""
+
+    NDIM: Final[Literal[0]] = 0
+    TYPE: Final = float
+    SPAN = (-1.0, 1.0)
+
+    CONTROLPARAMETERS = (meteo_control.Latitude,)
+    DERIVEDPARAMETERS = (LatitudeRad,)
+
+    def update(self) -> None:
+        """Calculate the sine based on :math:`SinLatitude = sin(LatitudeRad)`.
+
+        >>> from hydpy import round_
+        >>> from hydpy.models.meteo import *
+        >>> parameterstep()
+        >>> for value in (-90.0, -45.0, 0.0, 45.0, 90.0):
+        ...     latitude(value)
+        ...     derived.latituderad.update()
+        ...     derived.sinlatitude.update()
+        ...     round_(latitude.value, end=": ")
+        ...     round_(derived.sinlatitude.value)
+        -90.0: -1.0
+        -45.0: -0.707107
+        0.0: 0.0
+        45.0: 0.707107
+        90.0: 1.0
+        """
+        self.value = math.sin(self.subpars.latituderad.value)
+
+
+class CosLatitude(parametertools.Parameter):
+    """The cosine of the latitude [-]."""
+
+    NDIM: Final[Literal[0]] = 0
+    TYPE: Final = float
+    SPAN = (0.0, 1.0)
+
+    CONTROLPARAMETERS = (meteo_control.Latitude,)
+    DERIVEDPARAMETERS = (LatitudeRad,)
+
+    def update(self) -> None:
+        """Calculate the cosine based on :math:`CosLatitude = cos(LatitudeRad)`.
+
+        >>> from hydpy import round_
+        >>> from hydpy.models.meteo import *
+        >>> parameterstep()
+        >>> for value in (-90.0, -45.0, 0.0, 45.0, 90.0):
+        ...     latitude(value)
+        ...     derived.latituderad.update()
+        ...     derived.coslatitude.update()
+        ...     round_(latitude.value, end=": ")
+        ...     round_(derived.coslatitude.value)
+        -90.0: 0.0
+        -45.0: 0.707107
+        0.0: 1.0
+        45.0: 0.707107
+        90.0: 0.0
+        """
+        self.value = math.cos(self.subpars.latituderad.value)
+
+
+class TanLatitude(parametertools.Parameter):
+    """The tangent of the latitude [-]."""
+
+    NDIM: Final[Literal[0]] = 0
+    TYPE: Final = float
+
+    CONTROLPARAMETERS = (meteo_control.Latitude,)
+    DERIVEDPARAMETERS = (LatitudeRad,)
+
+    def update(self) -> None:
+        """Calculate the tangent based on :math:`TanLatitude = tan(LatitudeRad)`.
+
+        >>> from hydpy import round_
+        >>> from hydpy.models.meteo import *
+        >>> parameterstep()
+        >>> for value in (-60.0, -45.0, 0.0, 45.0, 60.0):
+        ...     latitude(value)
+        ...     derived.latituderad.update()
+        ...     derived.tanlatitude.update()
+        ...     round_(latitude.value, end=": ")
+        ...     round_(derived.tanlatitude.value)
+        -60.0: -1.732051
+        -45.0: -1.0
+        0.0: 0.0
+        45.0: 1.0
+        60.0: 1.732051
+        """
+        self.value = math.tan(self.subpars.latituderad.value)

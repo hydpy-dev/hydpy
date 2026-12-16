@@ -303,6 +303,9 @@ class Parameters(Generic[TM_co]):
         sct(?)
         utclongitude(?)
         latituderad(?)
+        sinlatitude(?)
+        coslatitude(?)
+        tanlatitude(?)
 
         Trying to update the values of the secondary parameters while the primary ones
         are still not defined raises errors like the following:
@@ -342,6 +345,9 @@ variable `latitude`, no value has been defined so far.
         sct(12.0, 12.0, 12.0, 12.0, 12.0)
         utclongitude(15)
         latituderad(0.872665)
+        sinlatitude(0.766044)
+        coslatitude(0.642788)
+        tanlatitude(1.191754)
 
         .. testsetup::
 

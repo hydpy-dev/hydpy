@@ -755,7 +755,7 @@ least one cycle: `(3, 5)` and `(5, 3)`.
     def _prepare_dheight(self, dheight: float) -> MatrixFloat:
         zonez = self.subpars.zonez.values
         nzones = (numpy.sum([(z > zonez) * (zonez >= (z - dheight))]) for z in zonez)
-        return self._prepare(tuple(max(n, 1) for n in nzones))
+        return self._prepare(tuple(max(int(n), 1) for n in nzones))
 
     def _prepare(self, nzones: tuple[int, ...]) -> MatrixFloat:
         nmbzones = self.subpars.nmbzones.value

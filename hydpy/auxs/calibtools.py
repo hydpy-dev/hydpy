@@ -3561,9 +3561,11 @@ via argument `selections`.
             uppers = calibspecs.uppers
         if parametersteps is None:
             parametersteps = calibspecs.parametersteps
-    parameters_: tuple[parametertools.Parameter | str, ...] = tuple(
-        objecttools.extract(values=parameters, types_=(parametertools.Parameter, str))
+    types_: tuple[type[parametertools.Parameter], type[str]] = (
+        parametertools.Parameter,
+        str,
     )
+    parameters_ = tuple(objecttools.extract(values=parameters, types_=types_))
     if isinstance(parametersteps, str) or not isinstance(parametersteps, Sequence):
         parametersteps = len(names) * (parametersteps,)
     if not (

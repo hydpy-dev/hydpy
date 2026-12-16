@@ -6549,11 +6549,10 @@ keyword argument, it must be `callback`, and you need to pass a callback functio
     def callback(self) -> Callable[[modeltools.Model], None] | None:
         """The currently handled callback function for updating the parameter value."""
         if self._has_callback:
-            callback: Callable[[modeltools.Model], None]
-            if get := getattr(self.fastaccess, f"get_{self.name}_callback", None):
-                callback = get()
-            else:
-                callback = getattr(self.fastaccess, f"{self.name}_callback")
+            get = getattr(self.fastaccess, f"get_{self.name}_callback", None)
+            callback: Callable[[modeltools.Model], None] = (
+                get() if get else getattr(self.fastaccess, f"{self.name}_callback")
+            )
             return callback
         return None
 

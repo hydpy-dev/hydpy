@@ -2207,7 +2207,8 @@ not a submask of `Soil([ True,  True, False])`.
                 f"Iterating over 0-dimensional variables such as "
                 f"{objecttools.devicephrase(self)} is not supported."
             )
-        return iter(self.value)
+        values: Iterator[GeneralHook] = iter(self.value)
+        return values
 
     def __contains__(self, value: GeneralHook) -> bool:
         if self.NDIM == 0:

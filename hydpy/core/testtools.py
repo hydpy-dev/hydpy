@@ -16,6 +16,7 @@ import os
 import pathlib
 import shutil
 import sys
+import textwrap
 import types
 import typing
 import warnings
@@ -2090,6 +2091,71 @@ and PotentialInterceptionEvaporation
     return "\n".join(results)
 
 
+_EXPONENT2FUNCTION: Final = {2: "power2", 3: "power3", 4: "power4", 10: "power10"}
+
+
+def check_poweroperators(method: type[modeltools.Method], indent: int = 0) -> str:
+    """Check if the given |Method| subclass applies the power operator in cases where
+    a function of module |modelutils| works more efficiently.
+
+    For example, Cython translates `x ** 2` into a call to the general power function
+    of C, which is much slower than the inlined multiplication of |modelutils.power2|.
+    So, |check_poweroperators| reports the following power operations with the
+    literal exponents 2, 3, 4, and 10:
+
+    >>> from hydpy.core.modeltools import Method
+    >>> class Calc_Test_V1(Method):
+    ...     @staticmethod
+    ...     def __call__(model) -> None:
+    ...         x = 2.0 ** 2 + 2.0 ** 0.5 + (
+    ...             1.0 + 2.0
+    ...         ) ** 3.0
+    ...         x **= 4
+    ...         x = x ** 10
+    ...         x = x ** x
+    >>> from hydpy.core.testtools import check_poweroperators
+    >>> print(check_poweroperators(Calc_Test_V1, indent=4))
+        Replace `2.0 ** 2` with `modelutils.power2(2.0)`.
+        Replace `(1.0 + 2.0) ** 3.0` with `modelutils.power3(1.0 + 2.0)`.
+        Replace `x **= 4` with `x = modelutils.power4(x)`.
+        Replace `x ** 10` with `modelutils.power10(x)`.
+
+    It does not report any other power operations, so it has nothing to complain about
+    for methods like |evap_model.Calc_DailyNetLongwaveRadiation_V1|, which applies the
+    power operator with an exponent of 1/7:
+
+    >>> from hydpy.models.evap.evap_model import Calc_DailyNetLongwaveRadiation_V1
+    >>> print(check_poweroperators(Calc_DailyNetLongwaveRadiation_V1))
+    <BLANKLINE>
+    """
+    blanks = " " * indent
+    source = textwrap.dedent(inspect.getsource(method.__call__))
+    results: list[tuple[int, int, str]] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, (ast.BinOp, ast.AugAssign)) and isinstance(
+            node.op, ast.Pow
+        ):
+            exponent = node.right if isinstance(node, ast.BinOp) else node.value
+            try:
+                value = ast.literal_eval(exponent)
+            except ValueError:
+                continue
+            if (function := _EXPONENT2FUNCTION.get(value)) is not None:
+                if isinstance(node, ast.BinOp):
+                    old = ast.get_source_segment(source, node)
+                    new = (
+                        f"modelutils.{function}"
+                        f"({ast.get_source_segment(source, node.left)})"
+                    )
+                else:
+                    target = ast.get_source_segment(source, node.target)
+                    old = ast.get_source_segment(source, node)
+                    new = f"{target} = modelutils.{function}({target})"
+                message = f"{blanks}Replace `{old}` with `{new}`."
+                results.append((node.lineno, node.col_offset, message))
+    return "\n".join(result[-1] for result in sorted(results))
+
+
 def _get_keywordforms(
     function: Callable[..., object],
 ) -> set[tuple[frozenset[str], frozenset[str]]]:
@@ -2150,10 +2216,10 @@ def check_parameterkeywords(model: modeltools.Model, indent: int = 0) -> str:
         Parameter Coefficients: keyword group (k) has no matching overload; \
 overload (k, x) has no matching keyword group
 
-    Function |perform_consistencychecks| includes these checks:
+    Function |perform_applicationmodelchecks| includes these checks:
 
-    >>> from hydpy.core.testtools import perform_consistencychecks
-    >>> print(perform_consistencychecks("musk_classic"))
+    >>> from hydpy.core.testtools import perform_applicationmodelchecks
+    >>> print(perform_applicationmodelchecks("musk_classic"))
     Potential consistency problems between parameter keywords and overloads:
         Parameter Coefficients: keyword group (k) has no matching overload; \
 overload (k, x) has no matching keyword group
@@ -2312,35 +2378,36 @@ def check_generalhooks(indent: int = 0) -> str:
     return "\n".join(results)
 
 
-def perform_consistencychecks(
+def perform_applicationmodelchecks(
     applicationmodel: types.ModuleType | str, indent: int = 0
 ) -> str:
     """Perform all available consistency checks for the given application model.
 
-    At the moment, function |perform_consistencychecks| calls function
+    At the moment, function |perform_applicationmodelchecks| calls function
     |check_selectedvariables| for each relevant model method and functions
     |check_methodorder| and |check_parameterkeywords| for the application model itself.
-    Note that |perform_consistencychecks| executes the first two checks only if they are
-    not already executed in the doctest of the respective method or model.  This
-    alternative allows model developers to perform the tests themselves whenever
+    Note that |perform_applicationmodelchecks| executes the first two checks only if
+    they are not already executed in the doctest of the respective method or model.
+    This alternative allows model developers to perform the tests themselves whenever
     exceptional cases result in misleading error reports and discuss any related
-    potential pitfalls in the official documentation.
+    potential pitfalls in the official documentation.  See function
+    |perform_basemodelchecks| for the checks that apply to base models.
 
-    As an example, we apply |perform_consistencychecks| to the application model
+    As an example, we apply |perform_applicationmodelchecks| to the application model
     |lland_knauf|.  It does not report any potential problems (not already discussed in
     the documentation on the individual model methods):
 
-    >>> from hydpy.core.testtools import perform_consistencychecks
-    >>> print(perform_consistencychecks("lland_knauf"))
+    >>> from hydpy.core.testtools import perform_applicationmodelchecks
+    >>> print(perform_applicationmodelchecks("lland_knauf"))
     <BLANKLINE>
 
-    To show how |perform_consistencychecks| reports errors, we modify the
+    To show how |perform_applicationmodelchecks| reports errors, we modify the
     `RESULTSEQUENCES` tuple of method |lland_model.Calc_NKor_V1|:
 
     >>> from hydpy.models.lland.lland_model import Calc_NKor_V1
     >>> resultsequences = Calc_NKor_V1.RESULTSEQUENCES
     >>> Calc_NKor_V1.RESULTSEQUENCES = ()
-    >>> print(perform_consistencychecks("lland_knauf"))
+    >>> print(perform_applicationmodelchecks("lland_knauf"))
     Potential consistency problems for individual methods:
        Method Calc_NKor_V1:
             Definitely missing: nkor
@@ -2357,7 +2424,7 @@ result sequences of any of its predecessors: NKor
     To tidy up, we need to revert the above changes:
 
     >>> Calc_NKor_V1.RESULTSEQUENCES = resultsequences
-    >>> print(perform_consistencychecks("lland_knauf"))
+    >>> print(perform_applicationmodelchecks("lland_knauf"))
     <BLANKLINE>
     """
     blanks = " " * indent
@@ -2390,6 +2457,62 @@ result sequences of any of its predecessors: NKor
             f"overloads:"
         )
         results.append(subresult)
+    return "\n".join(results)
+
+
+def perform_basemodelchecks(basemodel: str, indent: int = 0) -> str:
+    """Perform all available consistency checks for the given base model.
+
+    In contrast to |perform_applicationmodelchecks|, |perform_basemodelchecks| covers
+    the checks that depend only on the individual model methods and not on the
+    application models combining them.  Hence, it also applies to model methods not
+    (yet) selected by any application model.
+
+    As an example, we apply |perform_basemodelchecks| to the base model `evap`.  It
+    does not report any potential problems:
+
+    >>> from hydpy.core.testtools import perform_basemodelchecks
+    >>> print(perform_basemodelchecks("evap"))
+    <BLANKLINE>
+
+    To show how |perform_basemodelchecks| reports errors, we add a problematic method
+    to module `evap_model`:
+
+    >>> from hydpy.core.modeltools import Method
+    >>> class Calc_Test_V1(Method):
+    ...     @staticmethod
+    ...     def __call__(model) -> None:
+    ...         x = 2.0 ** 2
+    >>> from hydpy.models.evap import evap_model
+    >>> Calc_Test_V1.__module__ = evap_model.__name__
+    >>> evap_model.Calc_Test_V1 = Calc_Test_V1
+    >>> print(perform_basemodelchecks("evap", indent=4))
+        Potential consistency problems for individual methods:
+           Method Calc_Test_V1:
+                Replace `2.0 ** 2` with `modelutils.power2(2.0)`.
+
+    To tidy up, we need to remove the added method:
+
+    >>> del evap_model.Calc_Test_V1
+    >>> print(perform_basemodelchecks("evap"))
+    <BLANKLINE>
+    """
+    blanks = " " * indent
+    module = importlib.import_module(f"hydpy.models.{basemodel}.{basemodel}_model")
+    results: list[str] = []
+    for member in vars(module).values():
+        if (
+            inspect.isclass(member)
+            and issubclass(member, modeltools.Method)
+            and (member.__module__ == module.__name__)
+        ):
+            if subresult := check_poweroperators(method=member, indent=indent + 8):
+                results.append(f"{blanks}   Method {member.__name__}:")
+                results.append(subresult)
+    if results:
+        results.insert(
+            0, f"{blanks}Potential consistency problems for individual methods:"
+        )
     return "\n".join(results)
 
 

@@ -282,7 +282,9 @@ class Calc_WaterDepth_V2(modeltools.Method):
                     w += con.bottomwidths[i]
                     ss: float = con.sideslopes[i]
                     if ss > 1e-10:
-                        d += ((4.0 * ss * a + w**2.0) ** 0.5 - w) / (2.0 * ss)
+                        d += ((4.0 * ss * a + modelutils.power2(w)) ** 0.5 - w) / (
+                            2.0 * ss
+                        )
                     else:
                         d += a / w
                 fac.waterdepth = d
@@ -479,7 +481,7 @@ class Calc_WaterDepth_V4(modeltools.Method):
             fac.waterdepth = (
                 con.heights[i]
                 - con.heights[0]
-                + 2.0 * a / (w + (w**2.0 + 4.0 * s * a) ** 0.5)
+                + 2.0 * a / (w + (modelutils.power2(w) + 4.0 * s * a) ** 0.5)
             )
 
 
@@ -1415,10 +1417,14 @@ class Calc_WettedPerimeters_V1(modeltools.Method):
                 wb: float = con.bottomwidths[i]
                 ss: float = con.sideslopes[i]
                 if d < ht:
-                    fac.wettedperimeters[i] = wb + 2.0 * d * (ss**2.0 + 1.0) ** 0.5
+                    fac.wettedperimeters[i] = (
+                        wb + 2.0 * d * (modelutils.power2(ss) + 1.0) ** 0.5
+                    )
                 else:
                     fac.wettedperimeters[i] = (
-                        wb + 2.0 * ht * (ss**2.0 + 1.0) ** 0.5 + 2.0 * (d - ht)
+                        wb
+                        + 2.0 * ht * (modelutils.power2(ss) + 1.0) ** 0.5
+                        + 2.0 * (d - ht)
                     )
 
 

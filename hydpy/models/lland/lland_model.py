@@ -1371,7 +1371,7 @@ class Update_ASInz_V1(modeltools.Method):
                 r1: float = modelutils.exp(
                     5000.0 * (1 / 273.15 - 1.0 / (273.15 + aid.tempsinz[k]))
                 )
-                r2: float = min(r1**10, 1.0)
+                r2: float = min(modelutils.power10(r1), 1.0)
                 sta.asinz[k] *= max(1 - 0.1 * flu.sbesinz[k], 0.0)
                 sta.asinz[k] += (r1 + r2 + 0.03) / 1e6 * der.seconds
             else:
@@ -2481,11 +2481,13 @@ class Calc_RLAtm_V1(modeltools.Method):
         flu = model.sequences.fluxes.fastaccess
         aid = model.sequences.aides.fastaccess
         rs: float = flu.dailysunshineduration / flu.dailypossiblesunshineduration
-        common: float = fix.fratm * fix.sigma * (1.0 + 0.22 * (1.0 - rs) ** 2)
+        common: float = (
+            fix.fratm * fix.sigma * (1.0 + 0.22 * modelutils.power2(1.0 - rs))
+        )
         for k in range(con.nhru):
             t: float = flu.tkor[k] + 273.15
             aid.rlatm[k] = common * (
-                t**4 * (flu.actualvapourpressure[k] / t) ** (1.0 / 7.0)
+                modelutils.power4(t) * (flu.actualvapourpressure[k] / t) ** (1.0 / 7.0)
             )
 
 
@@ -2549,7 +2551,7 @@ class Return_NetLongwaveRadiationInz_V1(modeltools.Method):
         fix = model.parameters.fixed.fastaccess
         aid = model.sequences.aides.fastaccess
         fr: float = der.fr[con.lnk[k] - 1, der.moy[model.idx_sim]]
-        rlsnow: float = fix.sigma * (aid.tempsinz[k] + 273.15) ** 4
+        rlsnow: float = fix.sigma * modelutils.power4(aid.tempsinz[k] + 273.15)
         return (1.0 - fr) * (rlsnow - aid.rlatm[k])
 
 
@@ -2617,8 +2619,10 @@ class Return_NetLongwaveRadiationSnow_V1(modeltools.Method):
         counter: float = aid.rlatm[k]
         if con.lnk[k] in (LAUBW, MISCHW, NADELW):
             fr: float = der.fr[con.lnk[k] - 1, der.moy[model.idx_sim]]
-            counter = fr * counter + (1.0 - fr) * 0.97 * fix.sigma * temp**4
-        return fix.sigma * (flu.tempssurface[k] + 273.15) ** 4 - counter
+            counter = fr * counter + (1.0 - fr) * 0.97 * fix.sigma * modelutils.power4(
+                temp
+            )
+        return fix.sigma * modelutils.power4(flu.tempssurface[k] + 273.15) - counter
 
 
 class Update_TauS_V1(modeltools.Method):
@@ -2680,7 +2684,7 @@ class Update_TauS_V1(modeltools.Method):
                 r1: float = modelutils.exp(
                     5000.0 * (1 / 273.15 - 1.0 / (273.15 + aid.temps[k]))
                 )
-                r2: float = min(r1**10, 1.0)
+                r2: float = min(modelutils.power10(r1), 1.0)
                 sta.taus[k] *= max(1 - 0.1 * flu.sbes[k], 0.0)
                 sta.taus[k] += (r1 + r2 + 0.03) / 1e6 * der.seconds
             else:
@@ -6492,7 +6496,9 @@ class Calc_QDGZ1_QDGZ2_V1(modeltools.Method):
         con = model.parameters.control.fastaccess
         flu = model.sequences.fluxes.fastaccess
         if flu.qdgz > con.a2:
-            flu.qdgz2 = (flu.qdgz - con.a2) ** 2 / (flu.qdgz + con.a1 - con.a2)
+            flu.qdgz2 = modelutils.power2(flu.qdgz - con.a2) / (
+                flu.qdgz + con.a1 - con.a2
+            )
             flu.qdgz1 = flu.qdgz - flu.qdgz2
         else:
             flu.qdgz2 = 0.0

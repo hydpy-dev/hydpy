@@ -7,6 +7,7 @@ from hydpy.core import exceptiontools
 from hydpy.core import modeltools
 from hydpy.core import objecttools
 from hydpy.core.typingtools import *
+from hydpy.cythons import modelutils
 from hydpy.cythons import smoothutils
 from hydpy.interfaces import routinginterfaces
 from hydpy.models.kinw import kinw_control
@@ -1063,9 +1064,9 @@ class Calc_ALVR_ARVR_ULVR_URVR_V1(modeltools.Method):
         der = model.parameters.derived.fastaccess
         aid = model.sequences.aides.fastaccess
         for i in range(con.gts):
-            aid.alvr[i] = aid.rhlvr[i] ** 2 * con.bnvr[0] / 2.0
+            aid.alvr[i] = modelutils.power2(aid.rhlvr[i]) * con.bnvr[0] / 2.0
             aid.ulvr[i] = aid.rhlvr[i] * der.bnvrf[0]
-            aid.arvr[i] = aid.rhrvr[i] ** 2 * con.bnvr[1] / 2.0
+            aid.arvr[i] = modelutils.power2(aid.rhrvr[i]) * con.bnvr[1] / 2.0
             aid.urvr[i] = aid.rhrvr[i] * der.bnvrf[1]
 
 

@@ -1174,7 +1174,7 @@ class Calc_PortionDailyRadiation_V1(modeltools.Method):
                 p: float = 0.0
             elif tlp < 100.0 * factor:
                 p = 50.0 - 50.0 * modelutils.cos(1.8 * tlp)
-                temp: float = 3.4 * modelutils.sin(3.6 * tlp) ** 2
+                temp: float = 3.4 * modelutils.power2(modelutils.sin(3.6 * tlp))
                 if tlp <= 50.0 * factor:
                     p -= temp
                 else:

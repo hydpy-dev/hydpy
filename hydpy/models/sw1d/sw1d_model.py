@@ -1424,7 +1424,7 @@ class Calc_Discharge_V1(modeltools.Method):
             denominator: float = 1.0 + (
                 fix.gravitationalacceleration
                 * fac.timestep
-                / con.stricklercoefficient**2.0
+                / modelutils.power2(con.stricklercoefficient)
                 * modelutils.fabs(sta.discharge)
                 * fac.wettedperimeter ** (4.0 / 3.0)
                 / fac.wettedarea ** (7.0 / 3.0)

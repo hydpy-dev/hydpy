@@ -754,7 +754,7 @@ class Calc_SaturationVapourPressureSlope_V1(modeltools.Method):
             fac.saturationvapourpressureslope[k] = (
                 4098.0
                 * fac.saturationvapourpressure[k]
-                / (fac.airtemperature[k] + 237.3) ** 2
+                / modelutils.power2(fac.airtemperature[k] + 237.3)
             )
 
 
@@ -783,7 +783,9 @@ class Return_SaturationVapourPressureSlope_V1(modeltools.Method):
     @staticmethod
     def __call__(model: modeltools.Model, t: float, /) -> float:
         return (
-            24430.6 * modelutils.exp(17.08085 * t / (t + 234.175)) / (t + 234.175) ** 2
+            24430.6
+            * modelutils.exp(17.08085 * t / (t + 234.175))
+            / modelutils.power2(t + 234.175)
         )
 
 
@@ -2151,7 +2153,7 @@ class Calc_NetLongwaveRadiation_V1(modeltools.Method):
         for k in range(con.nmbhru):
             flu.netlongwaveradiation[k] = (
                 5.674768518518519e-08
-                * (fac.airtemperature[k] + 273.16) ** 4
+                * modelutils.power4(fac.airtemperature[k] + 273.16)
                 * (0.34 - 0.14 * (fac.actualvapourpressure[k] / 10.0) ** 0.5)
                 * (1.35 * min(globalradiation / clearskysolarradiation, 1.0) - 0.35)
             )
@@ -2216,14 +2218,16 @@ class Calc_NetLongwaveRadiation_V2(modeltools.Method):
         flu = model.sequences.fluxes.fastaccess
         s: float = fix.stefanboltzmannconstant
         g: float = flu.globalradiation
-        f: float = 1.0 + con.cloudtypefactor * fac.adjustedcloudcoverage**2.0
+        f: float = 1.0 + con.cloudtypefactor * modelutils.power2(
+            fac.adjustedcloudcoverage
+        )
         for k in range(con.nmbhru):
             t: float = fac.airtemperature[k]
             a: float = fac.currentalbedo[k]
-            rs: float = 0.97 * s * (t + 273.1) ** 4.0 + 0.07 * (1.0 - a) * g
+            rs: float = 0.97 * s * modelutils.power4(t + 273.1) + 0.07 * (1.0 - a) * g
             ra: float = f * (
-                (1.0 - 0.261 * modelutils.exp(-0.000777 * t**2.0))
-                * (s * (t + 273.1) ** 4.0)
+                (1.0 - 0.261 * modelutils.exp(-0.000777 * modelutils.power2(t)))
+                * (s * modelutils.power4(t + 273.1))
             )
             flu.netlongwaveradiation[k] = rs - ra
 
@@ -2296,7 +2300,7 @@ class Calc_DailyNetLongwaveRadiation_V1(modeltools.Method):
             t: float = fac.dailyairtemperature[k] + 273.15
             flu.dailynetlongwaveradiation[k] = (
                 (0.2 + 0.8 * rel_sunshine)
-                * (fix.stefanboltzmannconstant * t**4)
+                * (fix.stefanboltzmannconstant * modelutils.power4(t))
                 * (
                     con.emissivity
                     - fix.factorcounterradiation
@@ -3026,7 +3030,9 @@ class Calc_AerodynamicResistance_V1(modeltools.Method):
                 if ch < 10.0:
                     z0: float = 0.021 + 0.163 * ch
                     fac.aerodynamicresistance[k] = (
-                        6.25 / fac.windspeed10m * modelutils.log(10.0 / z0) ** 2
+                        6.25
+                        / fac.windspeed10m
+                        * modelutils.power2(modelutils.log(10.0 / z0))
                     )
                 else:
                     fac.aerodynamicresistance[k] = 94.0 / fac.windspeed10m
@@ -4635,7 +4641,9 @@ class Return_Evaporation_PenmanMonteith_V1(modeltools.Method):
         flu = model.sequences.fluxes.fastaccess
         ar: float = min(max(fac.aerodynamicresistance[k], 1e-6), 1e6)
         t: float = 273.15 + fac.airtemperature[k]
-        b: float = (4.0 * con.emissivity * fix.stefanboltzmannconstant) * t**3
+        b: float = (
+            4.0 * con.emissivity * fix.stefanboltzmannconstant
+        ) * modelutils.power3(t)
         c: float = 1.0 + b * ar / fac.airdensity[k] / fix.heatcapacityair
         return (
             (

@@ -37,6 +37,7 @@ small or when Python offers other strategies to decrease computation times.
    annutils
    interfaceutils
    interputils
+   mathutils
    modelutils
    pointerutils
    ppolyutils

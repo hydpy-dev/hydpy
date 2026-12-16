@@ -4,25 +4,34 @@ import os
 import sys
 
 from hydpy import models
-from hydpy.core.testtools import check_generalhooks, perform_consistencychecks
+from hydpy.core import testtools
 
 print("Perform all available consistency checks:\n")
 dirpath: str = models.__path__[0]
+basemodels = sorted(
+    fn
+    for fn in os.listdir(dirpath)
+    if os.path.isfile(os.path.join(dirpath, fn, f"{fn}_model.py"))
+)
 applicationmodels = sorted(
     fn.split(".")[0]
     for fn in os.listdir(dirpath)
     if (fn != "__init__.py") and os.path.isfile(os.path.join(dirpath, fn))
 )
 results: list[str] = []
+for basemodel in basemodels:
+    if subresult := testtools.perform_basemodelchecks(basemodel=basemodel, indent=4):
+        results.append(f"Potential consistency problems for base model {basemodel}")
+        results.append(f"{subresult}\n")
 for applicationmodel in applicationmodels:
-    subresult = perform_consistencychecks(applicationmodel=applicationmodel, indent=4)
-    if subresult:
+    if subresult := testtools.perform_applicationmodelchecks(
+        applicationmodel=applicationmodel, indent=4
+    ):
         results.append(
-            f"Potential consistency problems for "
-            f"application model {applicationmodel}"
+            f"Potential consistency problems for application model {applicationmodel}"
         )
         results.append(f"{subresult}\n")
-if subresult := check_generalhooks(indent=4):
+if subresult := testtools.check_generalhooks(indent=4):
     results.append("Potential consistency problems between annotations and Mypy plugin")
     results.append(f"{subresult}\n")
 if results:

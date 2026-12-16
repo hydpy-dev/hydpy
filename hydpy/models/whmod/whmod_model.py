@@ -902,10 +902,8 @@ class Calc_CapillaryRise_V1(modeltools.Method):
             if (con.soiltype[k] == NONE) or not con.withcapillaryrise:
                 flu.capillaryrise[k] = 0.0
             else:
-                flu.capillaryrise[k] = (
-                    der.potentialcapillaryrise[k]
-                    * (1.0 - fac.relativesoilmoisture[k]) ** 3
-                )
+                factor: float = modelutils.power3(1.0 - fac.relativesoilmoisture[k])
+                flu.capillaryrise[k] = der.potentialcapillaryrise[k] * factor
 
 
 class Calc_CapillaryRise_V2(modeltools.Method):
@@ -961,10 +959,8 @@ class Calc_CapillaryRise_V2(modeltools.Method):
             ):
                 flu.capillaryrise[k] = 0.0
             else:
-                flu.capillaryrise[k] = (
-                    der.potentialcapillaryrise[k]
-                    * (1.0 - fac.relativesoilmoisture[k]) ** 3
-                )
+                factor: float = modelutils.power3(1.0 - fac.relativesoilmoisture[k])
+                flu.capillaryrise[k] = der.potentialcapillaryrise[k] * factor
 
 
 class Calc_SoilMoisture_V1(modeltools.Method):

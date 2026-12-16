@@ -3627,7 +3627,7 @@ class Calc_ActualRelease_V3(modeltools.Method):
         # equations are supposed to correct this:
         if der.volumesmoothparlog1 > 0.0:
             weight = modelutils.exp(
-                -(((new.watervolume - target) / der.volumesmoothparlog1) ** 2)
+                -modelutils.power2((new.watervolume - target) / der.volumesmoothparlog1)
             )
         else:
             weight = 0.0

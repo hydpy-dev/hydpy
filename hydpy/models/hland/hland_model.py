@@ -2610,7 +2610,9 @@ class Calc_QAb_QVs_BW_V1(modeltools.Method):
                 t1 = min(t1, 1.0)
             dt_ = t1 - t0
             v3: float = (v2 * dt_) / v1
-            v4: float = denom / v1**2 * (1.0 - modelutils.exp(-dt_ * v1))
+            v4: float = (
+                denom / modelutils.power2(v1) * (1.0 - modelutils.exp(-dt_ * v1))
+            )
             qa1_: float = (v3 - v4 - h_ * dt_) / k1_
             qa2_ = (v3 - v4) / k2_
             qa1[k] += qa1_

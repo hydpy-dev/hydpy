@@ -652,6 +652,8 @@ import cython
 from libc.math cimport exp, isinf, log
 from libc.math cimport INFINITY as inf
 
+from hydpy.cythons.autogen.mathutils cimport power2
+
 cdef double MAX_LOG_FLOAT = 700.0
 
 
@@ -747,7 +749,7 @@ cpdef inline double smooth_logistic1_derivative2(
         return 0.0
     temp = value / parameter
     if temp < MAX_LOG_FLOAT:
-        return exp(temp) / (parameter * (exp(temp) + 1.0) ** 2)
+        return exp(temp) / (parameter * power2(exp(temp) + 1.0))
     return 0.0
 
 
@@ -861,5 +863,5 @@ cpdef double filter_norm(double value, double mean, double std) noexcept nogil:
     """Filter kernel based on the normal distribution for smoothly turning additional 
     function terms around specific values on or off."""
     if std > 0.0:
-        return exp(-0.5 * ((value - mean) / std) ** 2)
+        return exp(-0.5 * power2((value - mean) / std))
     return 0.0

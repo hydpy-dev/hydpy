@@ -307,9 +307,11 @@ from hydpy.cythons import autogenpath
 
 if TYPE_CHECKING:
     import Cython.Build as build
+    from hydpy.cythons import mathutils
     from hydpy.cythons import settingutils
 else:
     build = exceptiontools.OptionalImport("build", ["Cython.Build"], locals())
+    from hydpy.cythons.autogen import mathutils
     from hydpy.cythons.autogen import settingutils
 
 
@@ -911,6 +913,8 @@ class PyxWriter:
         )
         add(0, "from libc.math cimport NAN as nan")
         add(0, "from libc.math cimport INFINITY as inf")
+        add(0, "from hydpy.cythons.autogen.mathutils cimport power2, power3, power4")
+        add(0, "from hydpy.cythons.autogen.mathutils cimport power10")
         add(0, "import cython")
         add(0, "from cpython.mem cimport PyMem_Malloc")
         add(0, "from cpython.mem cimport PyMem_Realloc")
@@ -3281,6 +3285,65 @@ def isinf(double: float) -> float:
     call(123.4)
     """
     return math.isinf(double)
+
+
+def power2(double: float) -> float:
+    """Return the square of the given |float| object.
+
+    Using this function in Cython code (including model methods) is much faster than
+    the general power function Cython uses for translating `x ** 2`, because it is an
+    inlined multiplication.  It is also at least as accurate:
+
+    >>> from hydpy.cythons.modelutils import power2
+    >>> power2(3.0)
+    9.0
+    """
+    return mathutils.power2(double)
+
+
+def power3(double: float) -> float:
+    """Return the cube of the given |float| object.
+
+    Using this function in Cython code (including model methods) is much faster than
+    the general power function Cython uses for translating `x ** 3`, because it
+    consists of two inlined multiplications.  These imply two roundings, so the result
+    can deviate slightly more from the exact value:
+
+    >>> from hydpy.cythons.modelutils import power3
+    >>> power3(3.0)
+    27.0
+    """
+    return mathutils.power3(double)
+
+
+def power4(double: float) -> float:
+    """Return the fourth power of the given |float| object.
+
+    Using this function in Cython code (including model methods) is much faster than
+    the general power function Cython uses for translating `x ** 4`, because it
+    consists of two inlined multiplications.  These imply two roundings, so the result
+    can deviate slightly more from the exact value:
+
+    >>> from hydpy.cythons.modelutils import power4
+    >>> power4(3.0)
+    81.0
+    """
+    return mathutils.power4(double)
+
+
+def power10(double: float) -> float:
+    """Return the tenth power of the given |float| object.
+
+    Using this function in Cython code (including model methods) is much faster than
+    the general power function Cython uses for translating `x ** 10`, because it
+    consists of four inlined multiplications.  Their rounding errors accumulate, so the
+    result can deviate slightly more from the exact value:
+
+    >>> from hydpy.cythons.modelutils import power10
+    >>> power10(3.0)
+    59049.0
+    """
+    return mathutils.power10(double)
 
 
 inf: Final = _inf

@@ -53,6 +53,7 @@ from hydpy.core.typingtools import *
 if TYPE_CHECKING:
     from hydpy.cythons import annutils
     from hydpy.cythons import interputils
+    from hydpy.cythons import mathutils
     from hydpy.cythons import ppolyutils
     from hydpy.cythons import pointerutils
     from hydpy.cythons import quadutils
@@ -62,6 +63,7 @@ if TYPE_CHECKING:
 else:
     from hydpy.cythons.autogen import annutils
     from hydpy.cythons.autogen import interputils
+    from hydpy.cythons.autogen import mathutils
     from hydpy.cythons.autogen import ppolyutils
     from hydpy.cythons.autogen import pointerutils
     from hydpy.cythons.autogen import quadutils
@@ -1409,6 +1411,7 @@ def prepare_mainsubstituter() -> Substituter:
     for cymodule in (
         annutils,
         interputils,
+        mathutils,
         ppolyutils,
         pointerutils,
         quadutils,

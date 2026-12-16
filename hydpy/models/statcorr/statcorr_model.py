@@ -44,13 +44,13 @@ class Pick_OriginalQ_V1(modeltools.Method):
             flu.originalq += inl.q[idx]
 
 
-class Calc_OutputCorr_OutputCorrModel_V1(modeltools.Method):
+class Calc_CorrectedQ_OutputCorrModel_V1(modeltools.Method):
     """Let a submodel that complies with the |OutputCorrModel_V1| interface correct
     the current simulated discharge and use its result if it is active.
     """
 
     SUBMODELINTERFACES = (statcorrinterfaces.OutputCorrModel_V1,)
-    REQUIREDSEQUENCES = (statcorr_fluxes.OriginalQ, statcorr_inputs.Discharge)
+    REQUIREDSEQUENCES = (statcorr_fluxes.OriginalQ, statcorr_inputs.MeasuredQ)
     RESULTSEQUENCES = (statcorr_fluxes.CorrectedQ,)
 
     @staticmethod
@@ -63,17 +63,17 @@ class Calc_OutputCorr_OutputCorrModel_V1(modeltools.Method):
         if model.runsettings.simulationmode == modelutils.FORECAST:
             submodel.set_observedvalue(modelutils.nan)
         else:
-            submodel.set_observedvalue(inp.discharge)
+            submodel.set_observedvalue(inp.measuredq)
         submodel.determine_outputcorrection()
         if submodel.is_active():
             flu.correctedq = submodel.get_correctedoutput()
 
 
-class Calc_OutputCorr_V1(modeltools.Method):
+class Calc_CorrectedQ_V1(modeltools.Method):
     """Let all |OutputCorrModel_V1| submodels calculate the correction of the
     current simulated discharge and take the result of the last responsible one.
 
-    |Calc_OutputCorr_OutputCorrModel_V1| is called for each submodel in the order in
+    |Calc_CorrectedQ_OutputCorrModel_V1| is called for each submodel in the order in
     which the submodels are added. If a submodel is active, it overwrites |CorrectedQ|,
     so the last active submodel determines the final corrected discharge.
 
@@ -84,15 +84,14 @@ class Calc_OutputCorr_V1(modeltools.Method):
         >>> from hydpy.models.statcorr_main import *
         >>> parameterstep()
         >>> fluxes.originalq = 3.5
-        >>> inputs.discharge = 2.5
-        >>> model.calc_outputcorr_v1()
+        >>> inputs.measuredq = 2.5
+        >>> model.calc_correctedq_v1()
         >>> fluxes.correctedq
         correctedq(3.5)
 
         We attach two |statcorr_arima010| submodels responsible for observed
         discharges below and above 3 m³/s, respectively:
 
-        >>> from numpy import inf
         >>> nmbsubmodels(2)
         >>> for i, limits in enumerate(((0.0, 3.0), (3.0, inf))):
         ...     with model.add_outputcorrmodel_v1("statcorr_arima010", position=i):
@@ -107,41 +106,39 @@ class Calc_OutputCorr_V1(modeltools.Method):
         ...         minvalue(-inf)
         ...         maxvalue(inf)
         ...         averagingwindow(0)
-        ...         transitionsteps(0)
         ...         stationaritycheck(active=False)
-        ...         reductionsteps(1)
 
         For an observed discharge of 2.5 m³/s, only the first submodel is
         responsible.  The second one does not overwrite its result:
 
-        >>> model.calc_outputcorr_v1()
+        >>> model.calc_correctedq_v1()
         >>> fluxes.correctedq
         correctedq(2.5)
 
         For an observed discharge of 4.0 m³/s, the second submodel is responsible:
 
         >>> fluxes.originalq = 2.5
-        >>> inputs.discharge = 4.0
-        >>> model.calc_outputcorr_v1()
+        >>> inputs.measuredq = 4.0
+        >>> model.calc_correctedq_v1()
         >>> fluxes.correctedq
         correctedq(4.0)
 
-        In `forecast` mode, the actual |Discharge| value is ignored, and the
+        In `forecast` mode, the actual |MeasuredQ| value is ignored, and the
         responsible submodel applies its last residual:
 
         >>> from hydpy import pub
         >>> fluxes.originalq = 3.0
-        >>> inputs.discharge = 999.0
+        >>> inputs.measuredq = 999.0
         >>> with pub.options.simulationmode("forecast"):
-        ...     model.calc_outputcorr_v1()
+        ...     model.calc_correctedq_v1()
         >>> fluxes.correctedq
         correctedq(4.5)
     """
 
     SUBMODELINTERFACES = (statcorrinterfaces.OutputCorrModel_V1,)
-    SUBMETHODS = (Calc_OutputCorr_OutputCorrModel_V1,)
+    SUBMETHODS = (Calc_CorrectedQ_OutputCorrModel_V1,)
     CONTROLPARAMETERS = (statcorr_control.NmbSubmodels,)
-    REQUIREDSEQUENCES = (statcorr_fluxes.OriginalQ, statcorr_inputs.Discharge)
+    REQUIREDSEQUENCES = (statcorr_fluxes.OriginalQ, statcorr_inputs.MeasuredQ)
     RESULTSEQUENCES = (statcorr_fluxes.CorrectedQ,)
 
     @staticmethod
@@ -151,7 +148,7 @@ class Calc_OutputCorr_V1(modeltools.Method):
         flu.correctedq = flu.originalq
         for i in range(con.nmbsubmodels):
             if model.outputcorrmodels.typeids[i] == 1:
-                model.calc_outputcorr_outputcorrmodel_v1(
+                model.calc_correctedq_outputcorrmodel_v1(
                     cast(
                         statcorrinterfaces.OutputCorrModel_V1,
                         model.outputcorrmodels.submodels[i],
@@ -160,13 +157,17 @@ class Calc_OutputCorr_V1(modeltools.Method):
 
 
 class Pass_CorrectedQ_V1(modeltools.Method):
-    """Pass the corrected discharge to the outlet link sequence |statcorr_outlets.Q|,
+    r"""Pass the corrected discharge to the outlet link sequence |statcorr_outlets.Q|,
     unless |Propagate| is |False|, in which case the original discharge is
     passed on instead.
 
     Basic equation:
-        :math:`Q_{outlets} = CorrectedQ` (if |Propagate|) or
-        :math:`Q_{outlets} = OriginalQ` (otherwise)
+      .. math::
+        Q_{outlets} = \begin{cases}
+        CorrectedQ &|& Propagate
+        \\
+        OriginalQ &|& \overline{Propagate}
+        \end{cases}
 
     Examples:
 
@@ -237,7 +238,6 @@ class Set_ObservedValue_V1(modeltools.Method):
         >>> parameterstep()
         >>> derived.nmblogentries(3)
         >>> logs.loggedobservation = 4.0, 3.0, 2.0
-        >>> from numpy import nan
         >>> model.set_observedvalue_v1(nan)
         >>> logs.loggedobservation
         loggedobservation(nan, 4.0, 3.0)
@@ -258,12 +258,7 @@ class Set_ObservedValue_V1(modeltools.Method):
 class Calc_EvaluatedValue_V1(modeltools.Method):
     r"""Calculate the mean of the most recent observed values.
 
-    Basic equation:
-      :math:`EvaluatedValue = \frac{1}{n}
-      \sum_{i=0}^{EvaluationWindow-1} LoggedObservation_i`
-
-    If all values are |numpy.nan|, |EvaluatedValue| keeps its
-    previous value.  The same holds in `forecast` mode.
+    Only values in the evaluation window that are not |numpy.nan| are used.
 
     Example:
 
@@ -271,16 +266,33 @@ class Calc_EvaluatedValue_V1(modeltools.Method):
 
         >>> from hydpy.models.statcorr import *
         >>> parameterstep()
-        >>> from numpy import nan
         >>> control.evaluationwindow(3)
         >>> derived.nmblogentries(5)
         >>> logs.loggedobservation = 1.0, nan, 5.0, 8.0, 9.0
-        >>> from hydpy import pub
-        >>> pub.options.simulationmode = "historical"
         >>> model.calc_evaluatedvalue_v1()
         >>> states.evaluatedvalue
         evaluatedvalue(3.0)
-        >>> del pub.options.simulationmode
+
+        If all values are |numpy.nan|, |EvaluatedValue| keeps its
+        previous value:
+
+        >>> logs.loggedobservation = nan, nan, nan, 8.0, 9.0
+        >>> model.calc_evaluatedvalue_v1()
+        >>> states.evaluatedvalue
+        evaluatedvalue(3.0)
+
+        The same holds in `forecast` mode:
+
+        >>> logs.loggedobservation = 6.0, 6.5, 7.0, 8.0, 9.0
+        >>> from hydpy import pub
+        >>> pub.options.simulationmode = "forecast"
+        >>> model.calc_evaluatedvalue_v1()
+        >>> states.evaluatedvalue
+        evaluatedvalue(3.0)
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     CONTROLPARAMETERS = (statcorr_control.EvaluationWindow,)
@@ -309,11 +321,9 @@ class Calc_IsActive_V1(modeltools.Method):
 
     The submodel is responsible if |Active| is |True|, |CorrectionMode| allows a
     correction in the current simulation mode (see |Options.simulationmode|), and
-    |EvaluatedValue| (:math:`\overline{obs}`) lies within its value range:
+    |EvaluatedValue| lies within its value range:
 
-      :math:`LowerLimit \leq \overline{obs} < UpperLimit`
-
-    For a |numpy.nan| value of |EvaluatedValue|, the submodel is not responsible.
+      :math:`LowerLimit \leq EvaluatedValue < UpperLimit`
 
     Examples:
 
@@ -326,8 +336,6 @@ class Calc_IsActive_V1(modeltools.Method):
         >>> control.lowerlimit(3.0)
         >>> control.upperlimit(5.0)
         >>> states.evaluatedvalue(3.0)
-        >>> from hydpy import pub
-        >>> pub.options.simulationmode = "historical"
         >>> model.calc_isactive_v1()
         >>> fluxes.isactive
         isactive(1.0)
@@ -339,11 +347,22 @@ class Calc_IsActive_V1(modeltools.Method):
         >>> model.calc_isactive_v1()
         >>> fluxes.isactive
         isactive(0.0)
+        >>> from hydpy import pub
         >>> pub.options.simulationmode = "forecast"
         >>> model.calc_isactive_v1()
         >>> fluxes.isactive
         isactive(1.0)
-        >>> del pub.options.simulationmode
+
+        For a |numpy.nan| value of |EvaluatedValue|, the submodel is not responsible
+
+        >>> states.evaluatedvalue(nan)
+        >>> model.calc_isactive_v1()
+        >>> fluxes.isactive
+        isactive(0.0)
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     CONTROLPARAMETERS = (
@@ -397,7 +416,6 @@ class Calc_Residual_ResidualAnchor_V1(modeltools.Method):
 
         >>> from hydpy.models.statcorr import *
         >>> parameterstep()
-        >>> from numpy import nan
         >>> control.maxnanskip(2)
         >>> derived.nmblogentries(3)
         >>> from hydpy import pub
@@ -414,7 +432,10 @@ class Calc_Residual_ResidualAnchor_V1(modeltools.Method):
         >>> model.calc_residual_residualanchor_v1()
         >>> states.residual, states.residualanchor
         (residual(0.0), residualanchor(0.0))
-        >>> del pub.options.simulationmode
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     CONTROLPARAMETERS = (statcorr_control.MaxNaNSkip,)
@@ -462,7 +483,6 @@ class Calc_Stationary_V1(modeltools.Method):
 
         >>> from hydpy.models.statcorr import *
         >>> parameterstep()
-        >>> from numpy import nan
         >>> control.stationaritycheck(active=True, window=3, ratiominmax=0.5)
         >>> derived.stationaritywindow.update()
         >>> derived.ratiominmax.update()
@@ -488,7 +508,10 @@ class Calc_Stationary_V1(modeltools.Method):
         >>> model.calc_stationary_v1()
         >>> states.stationary
         stationary(0.0)
-        >>> del pub.options.simulationmode
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     DERIVEDPARAMETERS = (
@@ -546,10 +569,8 @@ class Calc_ReductionFactor_V1(modeltools.Method):
 
         >>> from hydpy.models.statcorr import *
         >>> parameterstep()
-        >>> control.reductionsteps(2)
         >>> derived.stationaritywindow(3)
         >>> states.stationary(0.0)
-        >>> states.forecaststep(0.0)
         >>> from hydpy import pub
         >>> pub.options.simulationmode = "historical"
         >>> model.calc_reductionfactor_v1()
@@ -560,6 +581,7 @@ class Calc_ReductionFactor_V1(modeltools.Method):
         steps given by |ReductionSteps|:
 
         >>> pub.options.simulationmode = "forecast"
+        >>> control.reductionsteps(2)
         >>> for forecaststep in range(4):
         ...     states.forecaststep(forecaststep)
         ...     model.calc_reductionfactor_v1()
@@ -577,7 +599,10 @@ class Calc_ReductionFactor_V1(modeltools.Method):
         >>> model.calc_reductionfactor_v1()
         >>> states.reductionfactor
         reductionfactor(0.0)
-        >>> del pub.options.simulationmode
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     CONTROLPARAMETERS = (statcorr_control.ReductionSteps,)
@@ -637,7 +662,10 @@ class Calc_RelSumDelta_V1(modeltools.Method):
         >>> model.calc_relsumdelta_v1()
         >>> states.relsumdelta
         relsumdelta(nan)
-        >>> del pub.options.simulationmode
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     CONTROLPARAMETERS = (statcorr_control.EvaluationWindow,)
@@ -714,7 +742,10 @@ class Calc_LowVariability_V1(modeltools.Method):
         >>> model.calc_lowvariability_v1()
         >>> states.lowvariability
         lowvariability(0.0)
-        >>> del pub.options.simulationmode
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     DERIVEDPARAMETERS = (
@@ -756,15 +787,12 @@ class Calc_AveragedResidual_V1(modeltools.Method):
 
         >>> from hydpy.models.statcorr import *
         >>> parameterstep()
-        >>> from numpy import nan
         >>> control.averagingwindow(2)
-        >>> derived.stationaryaveragingwindow(1)
         >>> derived.nmblogentries(3)
         >>> from hydpy import pub
         >>> pub.options.simulationmode = "forecast"
         >>> states.forecaststep(0.0)
         >>> states.lowvariability(0.0)
-        >>> states.residual(-9.0)
         >>> logs.loggedsimulation = 3.0, 2.0, 4.0
         >>> logs.loggedobservation = nan, 3.0, 5.0
         >>> model.calc_averagedresidual_v1()
@@ -774,6 +802,7 @@ class Calc_AveragedResidual_V1(modeltools.Method):
         A |numpy.nan| value within the averaging window results in |Residual|:
 
         >>> logs.loggedobservation = nan, nan, 5.0
+        >>> states.residual(-9.0)
         >>> model.calc_averagedresidual_v1()
         >>> states.averagedresidual
         averagedresidual(-9.0)
@@ -783,12 +812,16 @@ class Calc_AveragedResidual_V1(modeltools.Method):
 
         >>> control.averagingwindow(0)
         >>> states.lowvariability(1.0)
+        >>> derived.stationaryaveragingwindow(1)
         >>> logs.loggedsimulation = 3.0, 20.0, 40.0
         >>> logs.loggedobservation = nan, 30.0, nan
         >>> model.calc_averagedresidual_v1()
         >>> states.averagedresidual
         averagedresidual(10.0)
-        >>> del pub.options.simulationmode
+
+        .. testsetup::
+
+            >>> del pub.options.simulationmode
     """
 
     CONTROLPARAMETERS = (statcorr_control.AveragingWindow,)
@@ -841,13 +874,11 @@ class Calc_CorrectedValue_V1(modeltools.Method):
     r"""Calculate the corrected value by shifting the current simulated value based
     on the (damped) residual.
 
-    If the submodel is not responsible (|IsActive| is `0.0`), the corrected value
-    equals the current simulated value (:math:`sim_0`).  Otherwise, the residual
-    (:math:`r`), damped by |ReductionFactor| (:math:`f_{red}`), applies
-    multiplicatively if :math:`sim_0` recedes below |ResidualAnchor|
-    (:math:`sim_k`) and additively otherwise.  The multiplicative variant keeps the
-    correction from overshooting or turning negative while the simulated values
-    recede towards zero. Finally, |MinValue| and |MaxValue| limit the corrected value.
+    The residual (:math:`r`), damped by |ReductionFactor| (:math:`f_{red}`),
+    applies multiplicatively if the current simulated value (:math:`sim_0`) recedes
+    below |ResidualAnchor| (:math:`sim_k`) and additively otherwise.  The
+    multiplicative variant keeps the correction from overshooting or turning
+    negative while the simulated values recede towards zero.
 
     Basic equations:
       :math:`CorrectedValue = sim_0 \cdot \left(1 + \mathrm{clip}\left(r \cdot
@@ -856,9 +887,6 @@ class Calc_CorrectedValue_V1(modeltools.Method):
 
       :math:`CorrectedValue = sim_0 + \mathrm{clip}\left(r \cdot f_{red},\
       \pm MaxAbsShift\right) \quad | \quad else`
-
-      :math:`CorrectedValue_{new} = \min \left( MaxValue, \max \left( MinValue,
-      CorrectedValue_{old} \right) \right)`
 
     In `historical` mode (see |Options.simulationmode|), :math:`r` is the pointwise
     |Residual|.  In `forecast` mode, a positive |AveragingWindow| (or |LowVariability|
@@ -871,36 +899,17 @@ class Calc_CorrectedValue_V1(modeltools.Method):
 
     Examples:
 
-        If the submodel is not responsible, no correction applies:
+        The current simulated value exceeds |ResidualAnchor|, so the damped
+        residual applies additively, capped by |MaxAbsShift|:
 
         >>> from hydpy.models.statcorr import *
         >>> parameterstep()
         >>> control.maxabsshift(100.0)
-        >>> control.maxrelshift(10.0)
-        >>> from numpy import inf
-        >>> control.minvalue(-inf)
-        >>> control.maxvalue(inf)
-        >>> control.averagingwindow(0)
-        >>> control.transitionsteps(0)
         >>> derived.nmblogentries(1)
-        >>> from hydpy import pub
-        >>> pub.options.simulationmode = "historical"
-        >>> fluxes.isactive = 0.0
         >>> states.reductionfactor(0.5)
-        >>> states.lowvariability(0.0)
-        >>> states.forecaststep(0.0)
-        >>> states.averagedresidual(0.0)
         >>> states.residual(1.0)
         >>> states.residualanchor(5.0)
         >>> logs.loggedsimulation = 6.0
-        >>> model.calc_correctedvalue_v1()
-        >>> fluxes.correctedvalue
-        correctedvalue(6.0)
-
-        The current simulated value exceeds |ResidualAnchor|, so the damped
-        residual applies additively, capped by |MaxAbsShift|:
-
-        >>> fluxes.isactive = 1.0
         >>> model.calc_correctedvalue_v1()
         >>> fluxes.correctedvalue
         correctedvalue(6.5)
@@ -912,6 +921,7 @@ class Calc_CorrectedValue_V1(modeltools.Method):
         For a receding simulation, the residual applies multiplicatively, capped by
         |MaxRelShift|:
 
+        >>> control.maxrelshift(10.0)
         >>> states.reductionfactor(1.0)
         >>> states.residual(2.0)
         >>> states.residualanchor(10.0)
@@ -930,6 +940,7 @@ class Calc_CorrectedValue_V1(modeltools.Method):
         >>> control.maxabsshift(100.0)
         >>> control.averagingwindow(2)
         >>> control.transitionsteps(2)
+        >>> from hydpy import pub
         >>> pub.options.simulationmode = "forecast"
         >>> states.residual(1.0)
         >>> states.residualanchor(8.0)
@@ -958,30 +969,18 @@ class Calc_CorrectedValue_V1(modeltools.Method):
         >>> fluxes.correctedvalue
         correctedvalue(12.0)
 
-        |MaxValue| and |MinValue| limit the corrected value:
+        .. testsetup::
 
-        >>> control.maxvalue(11.5)
-        >>> model.calc_correctedvalue_v1()
-        >>> fluxes.correctedvalue
-        correctedvalue(11.5)
-        >>> control.minvalue(0.0)
-        >>> states.residual(-20.0)
-        >>> model.calc_correctedvalue_v1()
-        >>> fluxes.correctedvalue
-        correctedvalue(0.0)
-        >>> del pub.options.simulationmode
+            >>> del pub.options.simulationmode
     """
 
     CONTROLPARAMETERS = (
         statcorr_control.MaxAbsShift,
         statcorr_control.MaxRelShift,
-        statcorr_control.MinValue,
-        statcorr_control.MaxValue,
         statcorr_control.AveragingWindow,
         statcorr_control.TransitionSteps,
     )
     REQUIREDSEQUENCES = (
-        statcorr_fluxes.IsActive,
         statcorr_logs.LoggedSimulation,
         statcorr_states.ReductionFactor,
         statcorr_states.LowVariability,
@@ -999,27 +998,76 @@ class Calc_CorrectedValue_V1(modeltools.Method):
         log = model.sequences.logs.fastaccess
         sta = model.sequences.states.fastaccess
         sim: float = log.loggedsimulation[0]
-        if flu.isactive == 0.0:
-            flu.correctedvalue = sim
+        residual: float = sta.residual
+        if (model.runsettings.simulationmode == modelutils.FORECAST) and (
+            (con.averagingwindow > 0) or (sta.lowvariability == 1.0)
+        ):
+            weight: float = 1.0
+            if con.transitionsteps > 0:
+                weight = min(1.0, sta.forecaststep / con.transitionsteps)
+            residual = residual + weight * (sta.averagedresidual - residual)
+        residual = residual * sta.reductionfactor
+        if 0.0 < sim < sta.residualanchor:
+            flu.correctedvalue = sim + sim * min(
+                con.maxrelshift, max(-con.maxrelshift, residual / sta.residualanchor)
+            )
         else:
-            residual: float = sta.residual
-            if (model.runsettings.simulationmode == modelutils.FORECAST) and (
-                (con.averagingwindow > 0) or (sta.lowvariability == 1.0)
-            ):
-                weight: float = 1.0
-                if con.transitionsteps > 0:
-                    weight = min(1.0, sta.forecaststep / con.transitionsteps)
-                residual = residual + weight * (sta.averagedresidual - residual)
-            residual = residual * sta.reductionfactor
-            if 0.0 < sim < sta.residualanchor:
-                flu.correctedvalue = sim + sim * min(
-                    con.maxrelshift,
-                    max(-con.maxrelshift, residual / sta.residualanchor),
-                )
-            else:
-                flu.correctedvalue = sim + min(
-                    con.maxabsshift, max(-con.maxabsshift, residual)
-                )
+            flu.correctedvalue = sim + min(
+                con.maxabsshift, max(-con.maxabsshift, residual)
+            )
+
+
+class Update_CorrectedValue_V1(modeltools.Method):
+    """Reset the corrected value to the current simulated value if the submodel
+    is not responsible, otherwise limit it to the range defined by |MinValue| and
+    |MaxValue|.
+
+    Examples:
+
+        If the submodel is not responsible, the corrected value equals the current
+        simulated value:
+
+        >>> from hydpy.models.statcorr import *
+        >>> parameterstep()
+        >>> derived.nmblogentries(1)
+        >>> logs.loggedsimulation = 6.0
+        >>> fluxes.isactive = 0.0
+        >>> fluxes.correctedvalue = 12.0
+        >>> model.update_correctedvalue_v1()
+        >>> fluxes.correctedvalue
+        correctedvalue(6.0)
+
+        Otherwise, |MaxValue| and |MinValue| limit the corrected value:
+
+        >>> control.minvalue(0.0)
+        >>> control.maxvalue(10.0)
+        >>> fluxes.isactive = 1.0
+        >>> fluxes.correctedvalue = 12.0
+        >>> model.update_correctedvalue_v1()
+        >>> fluxes.correctedvalue
+        correctedvalue(10.0)
+        >>> fluxes.correctedvalue = -2.0
+        >>> model.update_correctedvalue_v1()
+        >>> fluxes.correctedvalue
+        correctedvalue(0.0)
+        >>> fluxes.correctedvalue = 8.0
+        >>> model.update_correctedvalue_v1()
+        >>> fluxes.correctedvalue
+        correctedvalue(8.0)
+    """
+
+    CONTROLPARAMETERS = (statcorr_control.MinValue, statcorr_control.MaxValue)
+    REQUIREDSEQUENCES = (statcorr_fluxes.IsActive, statcorr_logs.LoggedSimulation)
+    UPDATEDSEQUENCES = (statcorr_fluxes.CorrectedValue,)
+
+    @staticmethod
+    def __call__(model: modeltools.Model, /) -> None:
+        con = model.parameters.control.fastaccess
+        flu = model.sequences.fluxes.fastaccess
+        log = model.sequences.logs.fastaccess
+        if flu.isactive == 0.0:
+            flu.correctedvalue = log.loggedsimulation[0]
+        else:
             flu.correctedvalue = min(
                 max(flu.correctedvalue, con.minvalue), con.maxvalue
             )
@@ -1060,7 +1108,7 @@ class Update_ForecastStep_V1(modeltools.Method):
     def __call__(model: modeltools.Model, /) -> None:
         sta = model.sequences.states.fastaccess
         if model.runsettings.simulationmode == modelutils.FORECAST:
-            sta.forecaststep = sta.forecaststep + 1.0
+            sta.forecaststep += 1.0
         else:
             sta.forecaststep = 0.0
 
@@ -1079,6 +1127,7 @@ class Determine_OutputCorrection_V1(modeltools.AutoMethod):
         Calc_LowVariability_V1,
         Calc_AveragedResidual_V1,
         Calc_CorrectedValue_V1,
+        Update_CorrectedValue_V1,
         Update_ForecastStep_V1,
     )
     CONTROLPARAMETERS = (
@@ -1090,6 +1139,8 @@ class Determine_OutputCorrection_V1(modeltools.AutoMethod):
         statcorr_control.MaxNaNSkip,
         statcorr_control.MaxAbsShift,
         statcorr_control.MaxRelShift,
+        statcorr_control.MinValue,
+        statcorr_control.MaxValue,
         statcorr_control.AveragingWindow,
         statcorr_control.TransitionSteps,
         statcorr_control.ReductionSteps,
@@ -1171,7 +1222,7 @@ class Model(modeltools.AdHocModel):
     INLET_METHODS = (Pick_OriginalQ_V1,)
     OBSERVER_METHODS = ()
     RECEIVER_METHODS = ()
-    RUN_METHODS = (Calc_OutputCorr_V1,)
+    RUN_METHODS = (Calc_CorrectedQ_V1,)
     INTERFACE_METHODS = (
         Set_SimulatedValue_V1,
         Set_ObservedValue_V1,
@@ -1180,7 +1231,7 @@ class Model(modeltools.AdHocModel):
         Get_CorrectedOutput_V1,
     )
     ADD_METHODS = (
-        Calc_OutputCorr_OutputCorrModel_V1,
+        Calc_CorrectedQ_OutputCorrModel_V1,
         Calc_EvaluatedValue_V1,
         Calc_IsActive_V1,
         Calc_Residual_ResidualAnchor_V1,
@@ -1190,6 +1241,7 @@ class Model(modeltools.AdHocModel):
         Calc_LowVariability_V1,
         Calc_AveragedResidual_V1,
         Calc_CorrectedValue_V1,
+        Update_CorrectedValue_V1,
         Update_ForecastStep_V1,
     )
     OUTLET_METHODS = (Pass_CorrectedQ_V1,)
@@ -1223,10 +1275,6 @@ class Main_OutputCorrModel_V1(modeltools.AdHocModel):
     ) -> None:
         """Initialise the given submodel that follows the |OutputCorrModel_V1|
         interface.
-
-        The main model does not need to pass any information to the submodel.  In
-        particular, the submodel determines the length of its log from its own
-        parameters (see |NmbLogEntries|):
 
         >>> from hydpy.models.statcorr_main import *
         >>> parameterstep()

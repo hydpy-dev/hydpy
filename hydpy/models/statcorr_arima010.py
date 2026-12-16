@@ -2,124 +2,146 @@
 """
 The |statcorr.DOCNAME.long| model family member |statcorr_arima010| is an output
 correction submodel that follows the LARSIM approach for forecast correction based
-on the difference between observed and simulated values.
+on the residual between observed and simulated values.
 
 Integration tests
 =================
 
     .. how_to_understand_integration_tests::
 
-    |statcorr_arima010| receives all its input from a main model.  Hence, we use it
+    |statcorr_arima010| receives all its input from its main model.  Hence, we use it
     as a submodel of |statcorr_main| for the following tests.  |statcorr_main| is
-    meant to correct discharge, so in this integration test, we use discharge as
-    the corrected variable. |statcorr_arima010| can be used to correct all variables
+    meant to correct discharge, so in the following integration tests, we use discharge
+    as the corrected variable. |statcorr_arima010| can be used to correct all variables
     with a true zero point, though.
 
     We prepare a simulation period of ten days and connect the main model to an inlet
-    and an outlet node.
+    and an outlet node:
 
     >>> from hydpy import Element, IntegrationTest, prepare_model, pub
     >>> pub.timegrids = "2000-01-01", "2000-01-11", "1d"
     >>> model = prepare_model("statcorr_main")
     >>> element = Element("element", inlets="inlet", outlets="outlet")
     >>> element.model = model
-    >>> model.parameters.control.propagate(True)
     >>> model.parameters.control.nmbsubmodels(1)
 
-    We attach a |statcorr_arima010| submodel.  We differentiate between two
-    operating modes: `historical` and `forecast`.  `correctionmode(option="both"` means
-    that the correction will take place in historical and in forecast more.  The effect
-    of the correction candiffer between the two modes.
+    We attach a |statcorr_arima010| submodel:
+
+    >>> with model.add_outputcorrmodel_v1(
+    ...     "statcorr_arima010", position=0, update=False
+    ... ) as submodel:
+    ...     pass
+    >>> control = submodel.parameters.control
+
+    First, we activate the submodel:
+
+    >>> control.active(True)
+
+    We differentiate between two operating modes: `historical` and `forecast`. Setting
+    the |CorrectionMode| to "both" means that the correction will take place in
+    historical and in forecast mode:
+
+    >>> control.correctionmode(option="both")
+
+    The effect of the correction can differ between the two modes.
+    Only the last observation value will be evaluated for the decision if the submodel
+    will do the correction:
+
+    >>> control.evaluationwindow(1)
 
     The correction will only take place if the mean of the observation in the
-    evaluation window lies between `lowerlimit` and `upperlimit`.
+    evaluation window lies between |LowerLimit| and |UpperLimit|. With these values,
+    the correction will take place for any value of the observation:
 
-    We set `evaluationwindow(1)` so only the last observation value will be evaluated
-    for the decision if the submodel will do the correction. The submodel is only
-    active if the mean discharge in the evaluation period is between `lowerlimit`
-    and `upperlimit`. With `lowerlimit(0.0)` and upperlimit(inf), the correction will
-    take place for any value of the observation.
+    >>> control.lowerlimit(0.0)
+    >>> control.upperlimit(inf)
 
-    We set `averagingwindow(0)`, so the single most recent observation will be used
-    to calculate the residual which is the base for the correction. This corresponds to
-    the behaviour of the LARSIM option `WHM-ARIMA-VORHERSAGE`.
+    Only the single most recent observation will be used to calculate the residual,
+    which is the base for the correction:
 
-    If the last observation is NaN, we search for an available observed value up to
-    two time steps earlier (`maxnanskip(2)`).
+    >>> control.averagingwindow(0)
+
+    This corresponds to the behaviour of the LARSIM option `WHM-ARIMA-VORHERSAGE`.
+
+    If the last observation is |numpy.nan|, we search for an available observed value
+    up to two time steps earlier:
+
+    >>> control.maxnanskip(2)
 
     We set the maximum absolute shift to `100.0` and the maximum relative shift
-    to `10.0`. The other parameters are set to zero or False so they are inactive for
-    now, we explain their effect later.
+    to `1.0`:
 
-    >>> from numpy import inf, nan
-    >>> with model.add_outputcorrmodel_v1("statcorr_arima010", position=0):
-    ...     active(True)
-    ...     correctionmode(option="both")
-    ...     lowerlimit(0.0)
-    ...     upperlimit(inf)
-    ...     evaluationwindow(1)
-    ...     maxnanskip(2)
-    ...     maxabsshift(100.0)
-    ...     maxrelshift(1.0)
-    ...     minvalue(-inf)
-    ...     maxvalue(inf)
-    ...     averagingwindow(0)
-    ...     transitionsteps(0)
-    ...     stationaritycheck(active=False)
-    ...     reductionsteps(1)
+    >>> control.maxabsshift(100.0)
+    >>> control.maxrelshift(1.0)
+
+    The other parameters are set to zero or False so they are inactive for
+    now, we explain their effect later:
+
+    >>> control.minvalue(-inf)
+    >>> control.maxvalue(inf)
+    >>> control.transitionsteps(0)
+    >>> control.stationaritycheck(active=False)
+    >>> control.reductionsteps(0)
+
+    We also let the main model propagate the corrected output to the output node:
+
+    >>> model.parameters.control.propagate(True)
+
+    We prepare the integration tests:
+
     >>> test = IntegrationTest(element)
     >>> test.dateformat = "%Y-%d-%m"
 
-    The following function first runs a `historical` simulation until the given
-    date.  Then, it runs a `forecast` simulation for the remaining days, starting
-    from the conditions of the `historical` run:
+    The following function first runs a `historical` simulation until 2000-01-06.
+    Then, it runs a `forecast` simulation for the remaining days, starting from the
+    conditions of the `historical` run.  Finally, it prints the results and plots
+    them into the given file:
 
-    >>> def forecast_test(split):
+    >>> def forecast_test(filename):
     ...     test.prepare_model(update_parameters=True, use_conditions=None)
     ...     first, last = pub.timegrids.sim.firstdate, pub.timegrids.sim.lastdate
-    ...     pub.timegrids.sim.lastdate = split
+    ...     pub.timegrids.sim.lastdate = "2000-01-06"
     ...     with pub.options.simulationmode("historical"):
     ...         test.hydpy.simulate()
-    ...     conditions = model.conditions
-    ...     pub.timegrids.sim.dates = split, last
+    ...     pub.timegrids.sim.dates = "2000-01-06", last
     ...     with pub.options.simulationmode("forecast"):
-    ...         model.conditions = conditions
     ...         test.hydpy.simulate()
     ...     pub.timegrids.sim.dates = first, last
     ...     test.print_table()
+    ...     test.plot(filename)
 
-    The observed discharge for the fifth day is `10.0`, and the simulated discharge
-    is `12.0`, so the last residual is `2.0` (remember, we set `evaluationwindow(1)`:
+    The observed discharge for the fifth day is `12.0`, and the simulated discharge
+    is `10.0`, so the last residual is `2.0`:
 
     >>> element.inlets.inlet.sequences.sim.series = (
     ...     8.0, 9.0, 10.0, 10.0, 10.0, 11.0, 12.0, 9.0, 6.0, 3.0
     ... )
     >>> with pub.options.checkseries(False):
-    ...     model.sequences.inputs.discharge.series = (
+    ...     model.sequences.inputs.measuredq.series = (
     ...         [9.6, 10.8, 12.6, 12.0, 12.0] + 5 * [nan]
     ...     )
 
 Additive and relative shift
 ___________________________
 
-    If the simulated discharge is greater than the observed discharge at the
-    forecast start (the mean over the evaluation period), the correction uses an
-    absolute shift (limited to `maxabsshift`), otherwise a relative shift (limited
-    to `maxrelshift`).
+In the historical mode, the corrected value is the observed value of this time
+step.
 
-    In the historical mode, the corrected value is the observed value of this time
-    step.
+If the current simulated discharge is greater than the simulated discharge at the
+time step the residual was calculated, the correction uses an
+absolute shift (limited to |MaxAbsShift|), otherwise a relative shift (limited
+to |MaxRelShift|).
 
-    We see that as long as the simulated discharge is not below `10.0` (the simulated
-    value when the residual was determined), the submodel adds the residual.  When the
-    simulated discharge falls below `10.0`, the submodel applies the residual as
-    a relative shift (`2.0 / 10.0 = 20 %`).  So, the correction becomes smaller
-    when the discharge decreases:
+We see that as long as the simulated discharge is not below `10.0` (the simulated
+value when the residual was determined), the submodel adds the residual.  When the
+simulated discharge falls below `10.0`, the submodel applies the residual as
+a relative shift (`2.0 / 10.0 = 20 %`).  So, the correction becomes smaller
+when the discharge decreases:
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_additive_relative_shift")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -139,12 +161,12 @@ ______________________
     forecast days do not change, because the submodel adds the residual there.  On
     the last three days, the correction is limited to 10 %:
 
-    >>> model.outputcorrmodels[0].parameters.control.maxrelshift(0.1)
+    >>> control.maxrelshift(0.1)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_limited_relative_shift")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -163,12 +185,12 @@ ______________________
     The absolute shift can be limited as well: now, we set |MaxAbsShift|
     to `1.0 m³/s`:
 
-    >>> model.outputcorrmodels[0].parameters.control.maxabsshift(1.0)
+    >>> control.maxabsshift(1.0)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_limited_absolute_shift")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.0 |   8.0 |    9.0 |
     | 2000-02-01 |      10.8 |       9.0 |       10.0 |   9.0 |   10.0 |
@@ -187,12 +209,12 @@ ________________________
     If we deactivate the submodel, the simulated discharge does not get corrected
     at all:
 
-    >>> model.outputcorrmodels[0].parameters.control.active(False)
+    >>> control.active(False)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_deactivated")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        8.0 |   8.0 |    8.0 |
     | 2000-02-01 |      10.8 |       9.0 |        9.0 |   9.0 |    9.0 |
@@ -210,22 +232,22 @@ ______________________________
 
     We activate the submodel and increase the maximum shifts again:
 
-    >>> model.outputcorrmodels[0].parameters.control.active(True)
-    >>> model.outputcorrmodels[0].parameters.control.maxabsshift(100.0)
-    >>> model.outputcorrmodels[0].parameters.control.maxrelshift(1.0)
+    >>> control.active(True)
+    >>> control.maxabsshift(100.0)
+    >>> control.maxrelshift(1.0)
 
     We set the evaluation window to three time steps and set `lowerlimit(12.0)`.
     Now the correction is only active if the mean of the last three observations
     is equal or greater than 12.0. For the first four time steps, this is not the
     case, so the simulated discharge does not get corrected.
 
-    >>> model.outputcorrmodels[0].parameters.control.evaluationwindow(3.0)
-    >>> model.outputcorrmodels[0].parameters.control.lowerlimit(12.0)
+    >>> control.evaluationwindow(3.0)
+    >>> control.lowerlimit(12.0)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_evaluation_window")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        8.0 |   8.0 |    8.0 |
     | 2000-02-01 |      10.8 |       9.0 |        9.0 |   9.0 |    9.0 |
@@ -241,12 +263,12 @@ ______________________________
     If we set `correctionmode(option="forecast")`, the correction will only
     start after the fifth timestep:
 
-    >>> model.outputcorrmodels[0].parameters.control.correctionmode(option="forecast")
+    >>> control.correctionmode(option="forecast")
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_evaluation_window_forecast")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        8.0 |   8.0 |    8.0 |
     | 2000-02-01 |      10.8 |       9.0 |        9.0 |   9.0 |    9.0 |
@@ -267,17 +289,17 @@ ___________________
     the historical period to `nan` and using `maxnanskip(3)`. We see that the last
     residual (`1.8`) is used because three steps without observations are skipped.
 
-    >>> model.outputcorrmodels[0].parameters.control.evaluationwindow(1)
-    >>> model.outputcorrmodels[0].parameters.control.lowerlimit(0.0)
-    >>> model.outputcorrmodels[0].parameters.control.correctionmode(option="both")
+    >>> control.evaluationwindow(1)
+    >>> control.lowerlimit(0.0)
+    >>> control.correctionmode(option="both")
     >>> with pub.options.checkseries(False):
-    ...     model.sequences.inputs.discharge.series = [9.6, 10.8] + 8 * [nan]
-    >>> model.outputcorrmodels[0].parameters.control.maxnanskip(3)
+    ...     model.sequences.inputs.measuredq.series = [9.6, 10.8] + 8 * [nan]
+    >>> control.maxnanskip(3)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_nan_skip_3")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -293,12 +315,12 @@ ___________________
     If we set `maxnanskip(2)`, after the fourth time step no residual can be
     calculated and the discharge will not be corrected:
 
-    >>> model.outputcorrmodels[0].parameters.control.maxnanskip(2)
+    >>> control.maxnanskip(2)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_nan_skip_2")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -316,7 +338,7 @@ Use a mean value for the residual
 _________________________________
 
     >>> with pub.options.checkseries(False):
-    ...     model.sequences.inputs.discharge.series = (
+    ...     model.sequences.inputs.measuredq.series = (
     ...         [9.6, 10.8, 12.6, 12.0, 12.0] + 5 * [nan]
     ...     )
 
@@ -324,12 +346,12 @@ _________________________________
     mean residual over the number of time steps set in `averagingwindow`. This only
     works in the forecast mode
 
-    >>> model.outputcorrmodels[0].parameters.control.averagingwindow(3)
+    >>> control.averagingwindow(3)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_averaging_window")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -347,12 +369,12 @@ _________________________________
     the last pointwise residual to the mean residual. This helps to avoid abrupt
     jumps between the last observation and the first forecast value:
 
-    >>> model.outputcorrmodels[0].parameters.control.transitionsteps(4)
+    >>> control.transitionsteps(4)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_transition_steps")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -377,16 +399,16 @@ __________________
     In our example, this ratio is `0.86`, so we set `ratiominmax(0.9)` to demonstrate
     the effect.
 
-    >>> model.outputcorrmodels[0].parameters.control.transitionsteps(0)
-    >>> model.outputcorrmodels[0].parameters.control.stationaritycheck(
+    >>> control.transitionsteps(0)
+    >>> control.stationaritycheck(
     ...     active=True, window=4, ratiominmax=0.9
     ... )
-    >>> model.outputcorrmodels[0].parameters.control.reductionsteps(4)
+    >>> control.reductionsteps(4)
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_stationarity_check")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -414,7 +436,6 @@ _________________
     will be based on the mean discharge over the averaging window set as a keyword
     parameter in `stationaritycheck` instead of the general averaging window.
 
-    >>> control = model.outputcorrmodels[0].parameters.control
     >>> control.evaluationwindow(5)
     >>> control.stationaritycheck(
     ...     active=True, window=4, ratiominmax=0.8, maxrelsumdelta=0.25,
@@ -423,8 +444,8 @@ _________________
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_low_variability")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -447,8 +468,8 @@ _________________
 
 .. integration-test::
 
-    >>> forecast_test("2000-01-06")
-    |       date | discharge | originalq | correctedq | inlet | outlet |
+    >>> forecast_test("statcorr_arima010_high_variability")
+    |       date | measuredq | originalq | correctedq | inlet | outlet |
     --------------------------------------------------------------------
     | 2000-01-01 |       9.6 |       8.0 |        9.6 |   8.0 |    9.6 |
     | 2000-02-01 |      10.8 |       9.0 |       10.8 |   9.0 |   10.8 |
@@ -472,7 +493,8 @@ class Model(statcorr_model.Sub_OutputCorrModel, statcorrinterfaces.OutputCorrMod
     """|statcorr_arima010.DOCNAME.complete|."""
 
     DOCNAME = modeltools.DocName(
-        short="StatCorr-ARIMA010", description="ARIMA(0,1,0) output correction "
+        short="StatCorr-ARIMA010",
+        description="ARIMA(0,1,0) output correction adopted from LARSIM",
     )
     __HYDPY_ROOTMODEL__ = False
 
@@ -497,6 +519,7 @@ class Model(statcorr_model.Sub_OutputCorrModel, statcorrinterfaces.OutputCorrMod
         statcorr_model.Calc_LowVariability_V1,
         statcorr_model.Calc_AveragedResidual_V1,
         statcorr_model.Calc_CorrectedValue_V1,
+        statcorr_model.Update_CorrectedValue_V1,
         statcorr_model.Update_ForecastStep_V1,
     )
     OUTLET_METHODS = ()

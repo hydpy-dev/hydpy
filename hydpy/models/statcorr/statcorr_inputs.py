@@ -4,8 +4,8 @@ from hydpy.core import sequencetools
 from hydpy.core.typingtools import *
 
 
-class Discharge(sequencetools.InputSequence):
-    """Discharge [m³/s]."""
+class MeasuredQ(sequencetools.InputSequence):
+    """Measured discharge [m³/s]."""
 
     NDIM: Final[Literal[0]] = 0
     SPAN = (0.0, None)

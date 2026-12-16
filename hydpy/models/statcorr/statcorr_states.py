@@ -29,7 +29,7 @@ class Stationary(sequencetools.StateSequence):
 class EvaluatedValue(sequencetools.StateSequence):
     """The mean of the available observed values over the |EvaluationWindow| most
     recent log entries, as determined at the last `historical` assessment [unit of
-    the corrected variable]."""
+    the corrected variable]. The value can also be |numpy.nan|."""
 
     NDIM: Final[Literal[0]] = 0
     INIT = numpy.nan

@@ -38,7 +38,8 @@ class NmbLogEntries(parametertools.NmbParameter):
         """Calculate the number of required log entries and adjust the shape of
         all log sequences.
 
-        The log must be as long as the largest value that uses it.
+        |NmbLogEntries| serves multiple logging requirements and thus corresponds
+        to the longest period to be considered.
 
         |NmbLogEntries.update| raises an error if any relevant control parameter is
         still undefined:
@@ -54,7 +55,7 @@ class NmbLogEntries(parametertools.NmbParameter):
         hydpy.core.exceptiontools.AttributeNotReady: For variable `averagingwindow`, \
 no value has been defined so far.
 
-        Here, the window of the stationarity check is the largest value:
+        Here, the window of the stationarity check is the largest period:
 
         >>> averagingwindow(1)
         >>> derived.nmblogentries.update()
@@ -62,7 +63,7 @@ no value has been defined so far.
         nmblogentries(4)
 
         Here, the averaging window of the variability check (plus one) is the
-        largest value:
+        largest period:
 
         >>> stationaritycheck(
         ...     active=True, window=4, ratiominmax=0.5, maxrelsumdelta=0.2,
@@ -72,7 +73,7 @@ no value has been defined so far.
         >>> derived.nmblogentries
         nmblogentries(6)
 
-        Here, |MaxNaNSkip| (plus one) is the largest value:
+        Here, |MaxNaNSkip| (plus one) is the largest period:
 
         >>> stationaritycheck(active=False)
         >>> maxnanskip(6)
@@ -80,7 +81,7 @@ no value has been defined so far.
         >>> derived.nmblogentries
         nmblogentries(7)
 
-        Here, |EvaluationWindow| is the largest value:
+        Here, |EvaluationWindow| is the largest period:
 
         >>> maxnanskip(0)
         >>> evaluationwindow(5)
@@ -88,7 +89,7 @@ no value has been defined so far.
         >>> derived.nmblogentries
         nmblogentries(5)
 
-        Here, |AveragingWindow| (plus one) is the largest value:
+        Here, |AveragingWindow| (plus one) is the largest period:
 
         >>> evaluationwindow(3)
         >>> averagingwindow(3)
@@ -243,7 +244,7 @@ class MaxRelSumDelta(parametertools.Parameter):
 class StationaryAveragingWindow(parametertools.Parameter):
     """The length of the averaging period for determining the mean-value-based
     residual under low variability conditions in log entries (zero if the
-    variability check is disabled [-]."""
+    variability check is disabled) [-]."""
 
     NDIM: Final[Literal[0]] = 0
     TYPE: Final = int

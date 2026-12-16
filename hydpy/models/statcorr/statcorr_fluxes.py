@@ -11,7 +11,7 @@ class OriginalQ(sequencetools.FluxSequence):
 
 
 class CorrectedQ(sequencetools.FluxSequence):
-    """Corrected Discharge [m³/s]."""
+    """Corrected discharge [m³/s]."""
 
     NDIM: Final[Literal[0]] = 0
 

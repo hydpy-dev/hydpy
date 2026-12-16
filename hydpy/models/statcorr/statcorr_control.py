@@ -42,7 +42,7 @@ class EvaluationWindow(parametertools.Parameter):
 
 
 class MaxNaNSkip(parametertools.Parameter):
-    """The maximum number of log entries with NaN values to skip
+    """The maximum number of log entries with |numpy.nan| values to skip
     when evaluating logged parameters [-]."""
 
     NDIM: Final[Literal[0]] = 0
@@ -119,11 +119,13 @@ class CorrectionMode(parametertools.Parameter):
 
 class LowerLimit(parametertools.Parameter):
     """Lower (inclusive) limit of the submodel's range of responsibility
-    [unit of the corrected variable]."""
+    [unit of the corrected variable].
+
+    Set it to |numpy.inf| to define a range without a lower limit.
+    """
 
     NDIM: Final[Literal[0]] = 0
     TYPE: Final = float
-    SPAN = (None, None)
 
     def trim(self, lower: TrimHook = None, upper: TrimHook = None) -> bool:
         r"""Trim upper values in accordance with :math:`LowerLimit \leq UpperLimit`.
@@ -150,7 +152,8 @@ class UpperLimit(parametertools.Parameter):
     """Upper (exclusive) limit of the submodel's range of responsibility
     [unit of the corrected variable].
 
-    Set it to |numpy.inf| to define a range without an upper limit."""
+    Set it to |numpy.inf| to define a range without an upper limit.
+    """
 
     NDIM: Final[Literal[0]] = 0
     TYPE: Final = float
@@ -212,7 +215,7 @@ together with the required keyword arguments.
     >>> round_(stationaritycheck.ratiominmax)
     0.5
 
-    Optionally, a variability check may switched on by additionally passing the
+    Optionally, a variability check may be switched on by additionally passing the
     threshold for the relative sum of the absolute changes of the simulated values
     (`maxrelsumdelta`) and the length of the averaging period (`averagingwindow`, in
     log entries):
@@ -515,7 +518,6 @@ class MinValue(parametertools.Parameter):
 
     NDIM: Final[Literal[0]] = 0
     TYPE: Final = float
-    SPAN = (None, None)
     INIT = -numpy.inf
 
 
@@ -525,7 +527,6 @@ class MaxValue(parametertools.Parameter):
 
     NDIM: Final[Literal[0]] = 0
     TYPE: Final = float
-    SPAN = (None, None)
     INIT = numpy.inf
 
 

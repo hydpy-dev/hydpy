@@ -29,25 +29,27 @@ cdef class PPoly:
         return self.nmb_ps - 1
 
     cpdef inline void calculate_values(self) noexcept nogil:
-        cdef int i, j
-        cdef double x0, x, y
+        """Evaluate the relevant polynomial with Horner's method."""
+        cdef int i, j, nmb
+        cdef double dx, y
         i = self.find_index()
-        x0 = self.x0s[i]
-        x = self.inputs[0]
-        y = 0.0
-        for j in range(self.nmb_cs[i]):
-            y += self.cs[i, j] * (x - x0) ** j
+        nmb = self.nmb_cs[i]
+        dx = self.inputs[0] - self.x0s[i]
+        y = self.cs[i, nmb - 1] if nmb > 0 else 0.0
+        for j in range(nmb - 2, -1, -1):
+            y = y * dx + self.cs[i, j]
         self.outputs[0] = y
 
     cpdef inline void calculate_derivatives(self, int idx_input) noexcept nogil:
-        cdef int i, j
-        cdef double x0, x, y
+        """Evaluate the derivative of the relevant polynomial with Horner's method."""
+        cdef int i, j, nmb
+        cdef double dx, y
         i = self.find_index()
-        x0 = self.x0s[i]
-        x = self.inputs[0]
-        y = 0.0
-        for j in range(1, self.nmb_cs[i]):
-            y += j * self.cs[i, j] * (x - x0) ** (j - 1)
+        nmb = self.nmb_cs[i]
+        dx = self.inputs[0] - self.x0s[i]
+        y = (nmb - 1) * self.cs[i, nmb - 1] if nmb > 1 else 0.0
+        for j in range(nmb - 2, 0, -1):
+            y = y * dx + j * self.cs[i, j]
         self.output_derivatives[0] = y
 
 

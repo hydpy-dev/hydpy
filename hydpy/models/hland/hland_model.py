@@ -2147,8 +2147,16 @@ class Calc_SUZ_V1(modeltools.Method):
 class Calc_ContriArea_V1(modeltools.Method):
     r"""Determine the relative size of the contributing area of the whole subbasin.
 
-    Basic equation:
-      :math:`ContriArea = \left( \frac{SM}{FC} \right)^{Beta}`
+    Basic equations:
+      .. math::
+        ContriArea = \prod_{k=1}^{NmbZones}
+        \left( \frac{SM_k}{FC_k} \right)^{w_k \cdot Beta_k}
+        \\ \\
+        w_k = \begin{cases}
+        RelZoneAreas_k / RelSoilArea &|\ ZoneType_k \in \{FIELD, FOREST\}
+        \\
+        0 &|\ ZoneType_k \notin \{FIELD, FOREST\}
+        \end{cases}
 
     Examples:
 
@@ -2189,6 +2197,15 @@ class Calc_ContriArea_V1(modeltools.Method):
         >>> model.calc_contriarea_v1()
         >>> factors.contriarea
         contriarea(0.25)
+
+        For zone-specific values, |Calc_ContriArea_V1| calculates the area-weighted
+        geometric mean of the individual contributing areas of all field and forest
+        zones:
+
+        >>> beta(field=1.0, forest=4.0)
+        >>> model.calc_contriarea_v1()
+        >>> factors.contriarea
+        contriarea(0.125)
 
         Setting the |RespArea| option to |False|, the soil area (total area of all
         field and forest zones in the subbasin) to zero, or all field capacities to
@@ -2236,8 +2253,9 @@ class Calc_ContriArea_V1(modeltools.Method):
                 if con.zonetype[k] in (FIELD, FOREST):
                     if con.fc[k] > 0.0:
                         weight: float = der.relzoneareas[k] / der.relsoilarea
-                        fac.contriarea *= (sta.sm[k] / con.fc[k]) ** weight
-            fac.contriarea **= con.beta[k]
+                        fac.contriarea *= (sta.sm[k] / con.fc[k]) ** (
+                            weight * con.beta[k]
+                        )
 
 
 class Calc_Q0_Perc_UZ_V1(modeltools.Method):

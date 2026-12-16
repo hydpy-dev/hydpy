@@ -2234,25 +2234,21 @@ class Calc_Discharges_V1(modeltools.Method):
       .. math::
         Discharges_i = \begin{cases}
         0 &|\ d < 0 \\
-        F \cdot C \cdot A^{5/3} \cdot P^{-2/3} \cdot \sqrt{S_B} &|\ 0 \leq d
+        F \cdot A^{5/3} \cdot P^{-2/3} &|\ 0 \leq d
         \end{cases}
         \\ \\
         d = WaterDepth - BottomDepth_i \\
-        F = CalibrationFactors_i \\
-        C = StricklerCoefficients_i \\
+        F = DischargeFactors_i \\
         A = WettedAreas_i \\
-        P = WettedPerimeters_i \\
-        S_B = BottomSlope
+        P = WettedPerimeters_i
 
     Example:
 
         >>> from hydpy.models.wq import *
         >>> parameterstep()
         >>> nmbtrapezes(4)
-        >>> bottomslope(0.01)
-        >>> stricklercoefficients(20.0, 40.0, 20.0, 20.0)
-        >>> calibrationfactors(1.0, 1.0, 3.0, 1.0)
-        >>> derived.bottomdepths = 1.0, 2.0, 3.0, 4.0
+        >>> derived.dischargefactors(2.0, 4.0, 6.0, 2.0)
+        >>> derived.bottomdepths(1.0, 2.0, 3.0, 4.0)
         >>> factors.wettedareas = 1.0, 4.0, 8.0, 16.0
         >>> factors.wettedperimeters = 2.0, 4.0, 6.0, 8.0
         >>> factors.waterdepth = 4.0
@@ -2261,13 +2257,8 @@ class Calc_Discharges_V1(modeltools.Method):
         discharges(1.259921, 16.0, 58.147859, 0.0)
     """
 
-    CONTROLPARAMETERS = (
-        wq_control.NmbTrapezes,
-        wq_control.BottomSlope,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-    )
-    DERIVEDPARAMETERS = (wq_derived.BottomDepths,)
+    CONTROLPARAMETERS = (wq_control.NmbTrapezes,)
+    DERIVEDPARAMETERS = (wq_derived.BottomDepths, wq_derived.DischargeFactors)
     REQUIREDSEQUENCES = (
         wq_factors.WaterDepth,
         wq_factors.WettedAreas,
@@ -2285,9 +2276,7 @@ class Calc_Discharges_V1(modeltools.Method):
         for i in range(con.nmbtrapezes):
             if fac.waterdepth > der.bottomdepths[i]:
                 flu.discharges[i] = (
-                    con.calibrationfactors[i]
-                    * con.stricklercoefficients[i]
-                    * modelutils.root2(con.bottomslope)
+                    der.dischargefactors[i]
                     * fac.wettedareas[i]
                     * (fac.wettedareas[i] / fac.wettedperimeters[i]) ** (2.0 / 3.0)
                 )
@@ -2302,24 +2291,20 @@ class Calc_Discharges_V2(modeltools.Method):
       .. math::
         Q = \begin{cases}
         0 &|\ A < 0 \\
-        F \cdot C \cdot A^{5/3} \cdot P^{-2/3} \cdot \sqrt{S} &|\ 0 \leq A
+        F \cdot A^{5/3} \cdot P^{-2/3} &|\ 0 \leq A
         \end{cases}
         \\ \\
         Q = Discharges \\
-        F = CalibrationFactors \\
-        C = StricklerCoefficients \\
+        F = DischargeFactors \\
         A = FlowAreas \\
-        P = FlowPerimeters \\
-        S = BottomSlope
+        P = FlowPerimeters
 
     Example:
 
         >>> from hydpy.models.wq import *
         >>> parameterstep()
         >>> nmbsectors(4)
-        >>> bottomslope(0.01)
-        >>> stricklercoefficients(20.0, 40.0, 20.0, 80.0)
-        >>> calibrationfactors(1.0, 1.0, 3.0, 1.0)
+        >>> derived.dischargefactors(2.0, 4.0, 6.0, 8.0)
         >>> factors.flowareas = 1.0, 4.0, 8.0, 0.0
         >>> factors.flowperimeters = 2.0, 4.0, 6.0, 8.0
         >>> model.calc_discharges_v2()
@@ -2327,27 +2312,22 @@ class Calc_Discharges_V2(modeltools.Method):
         discharges(1.259921, 16.0, 58.147859, 0.0)
     """
 
-    CONTROLPARAMETERS = (
-        wq_control.NmbSectors,
-        wq_control.BottomSlope,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-    )
+    CONTROLPARAMETERS = (wq_control.NmbSectors,)
+    DERIVEDPARAMETERS = (wq_derived.DischargeFactors,)
     REQUIREDSEQUENCES = (wq_factors.FlowAreas, wq_factors.FlowPerimeters)
     RESULTSEQUENCES = (wq_fluxes.Discharges,)
 
     @staticmethod
     def __call__(model: modeltools.Model, /) -> None:
         con = model.parameters.control.fastaccess
+        der = model.parameters.derived.fastaccess
         fac = model.sequences.factors.fastaccess
         flu = model.sequences.fluxes.fastaccess
 
         for i in range(con.nmbsectors):
             if fac.flowareas[i] > 0.0:
                 flu.discharges[i] = (
-                    con.calibrationfactors[i]
-                    * con.stricklercoefficients[i]
-                    * modelutils.root2(con.bottomslope)
+                    der.dischargefactors[i]
                     * fac.flowareas[i]
                     * (fac.flowareas[i] / fac.flowperimeters[i]) ** (2.0 / 3.0)
                 )
@@ -2425,19 +2405,16 @@ class Calc_DischargeDerivatives_V1(modeltools.Method):
      .. math::
         DischargeDerivatives_i = \begin{cases}
         0 &|\ d < 0 \\
-        F \cdot C \cdot
-        (A / P)^{5/3} \cdot \frac{5 \cdot P \cdot A' - 2 \cdot A \cdot P'}{3 \cdot P}
-        \cdot \sqrt{S_B} &|\ 0 \leq d
+        F \cdot (A / P)^{2/3} \cdot
+        \frac{5 \cdot P \cdot A' - 2 \cdot A \cdot P'}{3 \cdot P} &|\ 0 \leq d
         \end{cases}
         \\ \\
         d = WaterDepth - BottomDepth_i \\
-        F = CalibrationFactors_i \\
-        C = StricklerCoefficients_i \\
+        F = DischargeFactors_i \\
         A = WettedAreas_i \\
         A' = SurfaceWidth_i \\
         P = WettedPerimeters_i \\
-        P' = WettedPerimeterDerivatives_i \\
-        S_B = BottomSlope
+        P' = WettedPerimeterDerivatives_i
 
     Example:
 
@@ -2464,6 +2441,7 @@ class Calc_DischargeDerivatives_V1(modeltools.Method):
         >>> derived.trapezeheights.update()
         >>> derived.slopewidths.update()
         >>> derived.perimeterderivatives.update()
+        >>> derived.dischargefactors.update()
         >>> model.calc_wettedareas_v1()
         >>> model.calc_surfacewidths_v1()
         >>> model.calc_wettedperimeters_v1()
@@ -2487,13 +2465,8 @@ class Calc_DischargeDerivatives_V1(modeltools.Method):
         d_discharges/d_waterdepth: 3.88414, 18.47549, 16.85022, 0.0
     """
 
-    CONTROLPARAMETERS = (
-        wq_control.NmbTrapezes,
-        wq_control.BottomSlope,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-    )
-    DERIVEDPARAMETERS = (wq_derived.BottomDepths,)
+    CONTROLPARAMETERS = (wq_control.NmbTrapezes,)
+    DERIVEDPARAMETERS = (wq_derived.BottomDepths, wq_derived.DischargeFactors)
     REQUIREDSEQUENCES = (
         wq_factors.WaterDepth,
         wq_factors.WettedAreas,
@@ -2516,9 +2489,7 @@ class Calc_DischargeDerivatives_V1(modeltools.Method):
                 p: float = fac.wettedperimeters[i]
                 dp: float = fac.wettedperimeterderivatives[i]
                 fac.dischargederivatives[i] = (
-                    con.calibrationfactors[i]
-                    * con.stricklercoefficients[i]
-                    * modelutils.root2(con.bottomslope)
+                    der.dischargefactors[i]
                     * (a / p) ** (2.0 / 3.0)
                     * (5.0 * p * da - 2.0 * a * dp)
                     / (3.0 * p)
@@ -2535,21 +2506,18 @@ class Calc_DischargeDerivatives_V2(modeltools.Method):
      .. math::
         Q' = \begin{cases}
         0 &|\ L \leq H \\
-        C \cdot
-        (A / P)^{5/3} \cdot \frac{5 \cdot P \cdot A' - 2 \cdot A \cdot P'}{3 \cdot P}
-        \cdot \sqrt{S} &|\ L > H
+        F \cdot (A / P)^{2/3} \cdot
+        \frac{5 \cdot P \cdot A' - 2 \cdot A \cdot P'}{3 \cdot P} &|\ L > H
         \end{cases}
         \\ \\
         Q' = DischargeDerivatives \\
         L = WaterLevel \\
         H = Heights \\
-        F = CalibrationFactors \\
-        C = StricklerCoefficients \\
+        F = DischargeFactors \\
         A = FlowAreas \\
         A' = FlowWidth \\
         P = FlowPerimeters \\
-        P' = FlowPerimeterDerivatives \\
-        S = BottomSlope
+        P' = FlowPerimeterDerivatives
 
     Example:
 
@@ -2571,6 +2539,7 @@ class Calc_DischargeDerivatives_V2(modeltools.Method):
         >>> derived.sectorflowareasfromwidths.update()
         >>> derived.sectorflowperimeterderivativesfromwidths.update()
         >>> derived.sectorflowperimetersfromwidths.update()
+        >>> derived.dischargefactors.update()
         >>> factors.waterlevel = 4.5
         >>> model.calc_index_excess_weight_v1()
         >>> model.calc_flowwidths_v1()
@@ -2586,10 +2555,8 @@ class Calc_DischargeDerivatives_V2(modeltools.Method):
         wq_control.NmbSectors,
         wq_control.Transitions,
         wq_control.Heights,
-        wq_control.BottomSlope,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
     )
+    DERIVEDPARAMETERS = (wq_derived.DischargeFactors,)
     REQUIREDSEQUENCES = (
         wq_factors.WaterLevel,
         wq_factors.FlowAreas,
@@ -2602,6 +2569,7 @@ class Calc_DischargeDerivatives_V2(modeltools.Method):
     @staticmethod
     def __call__(model: modeltools.Model, /) -> None:
         con = model.parameters.control.fastaccess
+        der = model.parameters.derived.fastaccess
         fac = model.sequences.factors.fastaccess
 
         for i in range(con.nmbsectors):
@@ -2612,9 +2580,7 @@ class Calc_DischargeDerivatives_V2(modeltools.Method):
                 p: float = fac.flowperimeters[i]
                 dp: float = fac.flowperimeterderivatives[i]
                 fac.dischargederivatives[i] = (
-                    con.calibrationfactors[i]
-                    * con.stricklercoefficients[i]
-                    * modelutils.root2(con.bottomslope)
+                    der.dischargefactors[i]
                     * (a / p) ** (2.0 / 3.0)
                     * (5.0 * p * da - 2.0 * a * dp)
                     / (3.0 * p)
@@ -2859,6 +2825,7 @@ class Use_WaterDepth_V1(modeltools.SetAutoMethod):
         >>> derived.trapezeheights.update()
         >>> derived.slopewidths.update()
         >>> derived.perimeterderivatives.update()
+        >>> derived.dischargefactors.update()
         >>> model.use_waterdepth_v1(3.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -2892,15 +2859,13 @@ class Use_WaterDepth_V1(modeltools.SetAutoMethod):
         wq_control.BottomLevels,
         wq_control.BottomWidths,
         wq_control.SideSlopes,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-        wq_control.BottomSlope,
     )
     DERIVEDPARAMETERS = (
         wq_derived.BottomDepths,
         wq_derived.TrapezeHeights,
         wq_derived.SlopeWidths,
         wq_derived.PerimeterDerivatives,
+        wq_derived.DischargeFactors,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,
@@ -2933,6 +2898,7 @@ class Use_WaterDepth_V2(modeltools.SetAutoMethod):
         >>> derived.bottomdepths.update()
         >>> derived.trapezeheights.update()
         >>> derived.slopewidths.update()
+        >>> derived.perimeterderivatives.update()
         >>> model.use_waterdepth_v2(3.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -2995,6 +2961,7 @@ class Use_WaterDepth_V3(modeltools.SetAutoMethod):
         >>> derived.sectortotalareasfromwidths.update()
         >>> derived.sectorflowperimetersfromwidths.update()
         >>> derived.sectorflowperimeterderivativesfromwidths.update()
+        >>> derived.dischargefactors.update()
         >>> model.use_waterdepth_v3(3.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -3034,9 +3001,6 @@ class Use_WaterDepth_V3(modeltools.SetAutoMethod):
         wq_control.NmbWidths,
         wq_control.Transitions,
         wq_control.Heights,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-        wq_control.BottomSlope,
     )
     DERIVEDPARAMETERS = (
         wq_derived.SectorFlowWidths,
@@ -3045,6 +3009,7 @@ class Use_WaterDepth_V3(modeltools.SetAutoMethod):
         wq_derived.SectorTotalAreasFromWidths,
         wq_derived.SectorFlowPerimetersFromWidths,
         wq_derived.SectorFlowPerimeterDerivativesFromWidths,
+        wq_derived.DischargeFactors,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,
@@ -3096,6 +3061,7 @@ class Use_WaterDepth_V4(modeltools.SetAutoMethod):
         >>> derived.sectorflowperimeterderivativesfromtable.update()
         >>> derived.flowareaadjustments.update()
         >>> derived.totalareaadjustments.update()
+        >>> derived.dischargefactors.update()
         >>> model.use_waterdepth_v4(3.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -3137,9 +3103,6 @@ class Use_WaterDepth_V4(modeltools.SetAutoMethod):
         wq_control.Heights,
         wq_control.FlowWidths,
         wq_control.TotalWidths,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-        wq_control.BottomSlope,
     )
     DERIVEDPARAMETERS = (
         wq_derived.SectorFlowWidths,
@@ -3150,6 +3113,7 @@ class Use_WaterDepth_V4(modeltools.SetAutoMethod):
         wq_derived.SectorFlowPerimeterDerivativesFromTable,
         wq_derived.FlowAreaAdjustments,
         wq_derived.TotalAreaAdjustments,
+        wq_derived.DischargeFactors,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,
@@ -3265,6 +3229,7 @@ class Use_WaterLevel_V1(modeltools.SetAutoMethod):
         >>> derived.trapezeheights.update()
         >>> derived.slopewidths.update()
         >>> derived.perimeterderivatives.update()
+        >>> derived.dischargefactors.update()
         >>> model.use_waterlevel_v1(4.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -3298,15 +3263,13 @@ class Use_WaterLevel_V1(modeltools.SetAutoMethod):
         wq_control.BottomLevels,
         wq_control.BottomWidths,
         wq_control.SideSlopes,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-        wq_control.BottomSlope,
     )
     DERIVEDPARAMETERS = (
         wq_derived.BottomDepths,
         wq_derived.TrapezeHeights,
         wq_derived.SlopeWidths,
         wq_derived.PerimeterDerivatives,
+        wq_derived.DischargeFactors,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterLevel,
@@ -3339,6 +3302,7 @@ class Use_WaterLevel_V2(modeltools.SetAutoMethod):
         >>> derived.bottomdepths.update()
         >>> derived.trapezeheights.update()
         >>> derived.slopewidths.update()
+        >>> derived.perimeterderivatives.update()
         >>> model.use_waterlevel_v2(4.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -3401,6 +3365,7 @@ class Use_WaterLevel_V3(modeltools.SetAutoMethod):
         >>> derived.sectortotalareasfromwidths.update()
         >>> derived.sectorflowperimetersfromwidths.update()
         >>> derived.sectorflowperimeterderivativesfromwidths.update()
+        >>> derived.dischargefactors.update()
         >>> model.use_waterlevel_v3(4.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -3440,9 +3405,6 @@ class Use_WaterLevel_V3(modeltools.SetAutoMethod):
         wq_control.NmbWidths,
         wq_control.Transitions,
         wq_control.Heights,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-        wq_control.BottomSlope,
     )
     DERIVEDPARAMETERS = (
         wq_derived.SectorFlowWidths,
@@ -3451,6 +3413,7 @@ class Use_WaterLevel_V3(modeltools.SetAutoMethod):
         wq_derived.SectorTotalAreasFromWidths,
         wq_derived.SectorFlowPerimetersFromWidths,
         wq_derived.SectorFlowPerimeterDerivativesFromWidths,
+        wq_derived.DischargeFactors,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,
@@ -3502,6 +3465,7 @@ class Use_WaterLevel_V4(modeltools.SetAutoMethod):
         >>> derived.sectorflowperimeterderivativesfromtable.update()
         >>> derived.flowareaadjustments.update()
         >>> derived.totalareaadjustments.update()
+        >>> derived.dischargefactors.update()
         >>> model.use_waterlevel_v4(4.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -3543,9 +3507,6 @@ class Use_WaterLevel_V4(modeltools.SetAutoMethod):
         wq_control.Heights,
         wq_control.FlowWidths,
         wq_control.TotalWidths,
-        wq_control.StricklerCoefficients,
-        wq_control.CalibrationFactors,
-        wq_control.BottomSlope,
     )
     DERIVEDPARAMETERS = (
         wq_derived.SectorFlowWidths,
@@ -3556,6 +3517,7 @@ class Use_WaterLevel_V4(modeltools.SetAutoMethod):
         wq_derived.SectorFlowPerimeterDerivativesFromTable,
         wq_derived.FlowAreaAdjustments,
         wq_derived.TotalAreaAdjustments,
+        wq_derived.DischargeFactors,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,
@@ -3668,6 +3630,7 @@ class Use_WettedArea_V1(modeltools.SetAutoMethod):
         >>> derived.trapezeheights.update()
         >>> derived.slopewidths.update()
         >>> derived.trapezeareas.update()
+        >>> derived.perimeterderivatives.update()
         >>> model.use_wettedarea_v1(8.0)
         >>> factors.waterdepth
         waterdepth(3.0)
@@ -3699,6 +3662,7 @@ class Use_WettedArea_V1(modeltools.SetAutoMethod):
         wq_derived.TrapezeHeights,
         wq_derived.SlopeWidths,
         wq_derived.TrapezeAreas,
+        wq_derived.PerimeterDerivatives,
     )
     RESULTSEQUENCES = (
         wq_factors.WaterDepth,

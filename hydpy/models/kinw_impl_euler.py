@@ -1660,6 +1660,7 @@ among the result sequences of any of its predecessors: InternalFlow
         ...     bottomlevels(1.0, 3.0)
         ...     bottomslope(0.01)
         ...     sideslopes(2.0, 4.0)
+        ...     stricklercoefficients(30.0)
         ...     calibrationfactors(1.0)
 
         >>> model.wqmodel.parameters.control.nmbtrapezes

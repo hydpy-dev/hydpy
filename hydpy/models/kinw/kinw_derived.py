@@ -238,6 +238,7 @@ for updating parameter `nmbdiscontinuities` of element `?`, but is still not ava
         ...     bottomlevels(1.0, 3.0)
         ...     bottomslope(0.01)
         ...     sideslopes(2.0, 4.0)
+        ...     stricklercoefficients(30.0)
         ...     calibrationfactors(1.0)
         >>> derived.nmbdiscontinuities.update()
         >>> derived.nmbdiscontinuities

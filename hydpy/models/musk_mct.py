@@ -1452,6 +1452,7 @@ class Model(modeltools.SegmentModel):
         ...     bottomlevels(1.0, 3.0)
         ...     sideslopes(2.0, 4.0)
         ...     bottomslope
+        ...     stricklercoefficients(30.0)
         ...     calibrationfactors(1.0)
         bottomslope(0.01)
 

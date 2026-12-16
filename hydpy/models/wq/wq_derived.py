@@ -164,6 +164,41 @@ class PerimeterDerivatives(wq_variables.MixinTrapezes, parametertools.Parameter)
         self.values = 2.0 * (1.0 + sideslopes**2.0) ** 0.5
 
 
+class DischargeFactors(wq_variables.MixinTrapezesOrSectors, parametertools.Parameter):
+    """The product of all constant factors of the Manning-Strickler equation for each
+    trapezium or sector [m^(1/3)/s]."""
+
+    TYPE: Final = float
+    SPAN = (0.0, None)
+
+    CONTROLPARAMETERS = (
+        wq_control.BottomSlope,
+        wq_control.StricklerCoefficients,
+        wq_control.CalibrationFactors,
+    )
+
+    def update(self) -> None:
+        r"""Calculate the discharge factors based on :math:`DischargeFactors =
+        CalibrationFactors \cdot StricklerCoefficients \cdot \sqrt{BottomSlope}`.
+
+        >>> from hydpy.models.wq import *
+        >>> parameterstep()
+        >>> nmbtrapezes(3)
+        >>> bottomslope(0.01)
+        >>> stricklercoefficients(20.0, 40.0, 20.0)
+        >>> calibrationfactors(1.0, 1.0, 3.0)
+        >>> derived.dischargefactors.update()
+        >>> derived.dischargefactors
+        dischargefactors(2.0, 4.0, 6.0)
+        """
+        control = self.subpars.pars.control
+        self.values = (
+            control.calibrationfactors.values
+            * control.stricklercoefficients.values
+            * numpy.sqrt(control.bottomslope.value)
+        )
+
+
 class TotalAreasFromWidths(wq_variables.MixinWidths, parametertools.Parameter):
     """The wetted area of the total cross-section below each height [m²]."""
 

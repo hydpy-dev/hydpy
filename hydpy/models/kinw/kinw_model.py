@@ -2754,7 +2754,9 @@ class Update_WaterVolume_V2(modeltools.Method):
         >>> with model.add_wqmodel_v1("wq_trapeze_strickler"):
         ...     nmbtrapezes(1)
         ...     bottomlevels(1.0)
+        ...     bottomslope(0.01)
         ...     sideslopes(0.0)
+        ...     stricklercoefficients(30.0)
         ...     calibrationfactors(1.0)
         >>> model.wqmodel.sequences.factors.wettedarea = 2.0
         >>> model.idx_segment = 0

@@ -116,10 +116,11 @@ be set independently of the catchment height.  Since it is now common to interpo
 station data during pre-processing, we decided to remove this parameter and instead
 introduce the derived parameter |ZMean|, which is calculated from the layer heights.
 To be consistent with the airGR test case, we set |ZMean| to 577, the original station
-height:
+height, and update |RelPLayer|, which depends on |ZMean|:
 
 >>> parameters.update()
 >>> derived.zmean(577)
+>>> derived.relplayer.update()
 
 All initial conditions are zero:
 
@@ -235,6 +236,7 @@ setting so that it can actually come into play:
 ...     0.446, 0.448, 0.45, 0.451, 0.453]
 >>> parameters.update()
 >>> derived.zmean(577)
+>>> derived.relplayer.update()
 >>> test.inits = (
 ...     (states.g, [10.0, 15.0, 20.0, 30.0, 40.0]),
 ...     (states.etg, [0.0, 0.0, 0.0, 0.0, 0.0]),

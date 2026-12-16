@@ -93,6 +93,7 @@ explanation:
 
 >>> parameters.update()
 >>> derived.zmean(577)
+>>> derived.relplayer.update()
 
 >>> test.inits = (
 ...     (states.g, [0.0, 0.0, 0.0, 0.0, 0.0]),
@@ -219,6 +220,7 @@ data regarding daily minimum and maximum air temperature:
 ...     0.519, 0.522, 0.525, 0.527, 0.53]
 >>> parameters.update()
 >>> derived.zmean(577)
+>>> derived.relplayer.update()
 >>> test.inits = (
 ...     (states.g, [10.0, 15.0, 20.0, 30.0, 40.0]),
 ...     (states.etg, [0.0, 0.0, 0.0, 0.0, 0.0]),

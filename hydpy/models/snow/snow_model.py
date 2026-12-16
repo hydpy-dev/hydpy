@@ -5,7 +5,6 @@ import numpy
 from hydpy.core import modeltools
 from hydpy.core import objecttools
 from hydpy.core.typingtools import *
-from hydpy.cythons import modelutils
 from hydpy.models.snow import snow_control
 from hydpy.models.snow import snow_derived
 from hydpy.models.snow import snow_fixed
@@ -20,114 +19,36 @@ class Calc_PLayer_V1(modeltools.Method):
     r"""Adjust the precipitation to the altitude for the snow layers according to
     :cite:t:`ref-Valery`.
 
-    Basic equations:
+    Basic equation:
+      :math:`PLayer_i = P \cdot RelPLayer_i`
 
-      .. math::
-        L_i^* = P \cdot \begin{cases}
-        e^{G\cdot \big(Z_i - \overline{Z}\big)} &|\ Z_i \leq T \\
-        e^{G\cdot max\big(T- \overline{Z}, \,0\big)} &|\ Z_i > T
-        \end{cases}
-        \\
-        L_i = L_i^* \cdot \frac{P}{\sum_{i=1}^{N} A_i \cdot L_i^*}
-        \\ \\
-        L = PLayer \\
-        G = GradP \\
-        Z = ZLayers \\
-        \overline{Z} = ZMean \\
-        T = ZThreshold  \\
-        N = NLayers \\
-        A = LayerArea
+    Example:
 
-    Examples:
+        The documentation on the derived parameter |RelPLayer| explains how the
+        altitudes and sizes of the snow layers affect the adjustment:
 
         >>> from hydpy.models.snow import *
         >>> parameterstep()
         >>> nlayers(5)
-        >>> layerarea(0.2)
+        >>> layerarea(0.3, 0.2, 0.2, 0.2, 0.1)
+        >>> zlayers(3201.0, 3601.0, 4001.0, 4401.0, 4801.0)
         >>> gradp(0.00041)
-        >>> inputs.p = 10.0
-
-        The threshold parameter |ZThreshold| is usually fixed to 4000 m:
-
-        >>> fixed.zthreshold
-        zthreshold(4000.0)
-
-        If all layers lie below the threshold, their precipitation values become
-        adjusted by the same equation:
-
-        >>> zlayers(2199.0, 2599.0, 2999.0, 3399.0, 3799.0)
         >>> derived.zmean.update()
-        >>> derived.zmean
-        zmean(2999.0)
+        >>> derived.relplayer.update()
+        >>> inputs.p = 10.0
         >>> model.calc_player_v1()
         >>> fluxes.player
-        player(7.013551, 8.263467, 9.736135, 11.471253, 13.515595)
+        player(8.1337, 9.583241, 11.286484, 11.286484, 11.286484)
 
         The total precipitation volume stays intact:
 
         >>> from hydpy import round_
         >>> round_(fluxes.player.average_values())
         10.0
-
-        Layers above the threshold altitude are only adjusted with respect to the
-        threshold:
-
-        >>> zlayers(3199.0, 3599.0, 3999.0, 4399.0, 4799.0)
-        >>> derived.zmean.update()
-        >>> derived.zmean
-        zmean(3999.0)
-        >>> model.calc_player_v1()
-        >>> fluxes.player
-        player(7.881562, 9.28617, 10.941098, 10.945585, 10.945585)
-        >>> round_(fluxes.player.average_values())
-        10.0
-
-        If the average layer altitude exceeds the threshold, the precipitation values
-        of the upper layers are not directly adjusted.  Still, |Calc_PLayer_V1|
-        indirectly increases them by decreasing the lower layers' precipitation and
-        subsequently adjusting all layers' precipitation sum back to the original
-        volume:
-
-        >>> zlayers(3201.0, 3601.0, 4001.0, 4401.0, 4801.0)
-        >>> derived.zmean.update()
-        >>> derived.zmean
-        zmean(4001.0)
-        >>> model.calc_player_v1()
-        >>> fluxes.player
-        player(7.882977, 9.287837, 10.943062, 10.943062, 10.943062)
-        >>> round_(fluxes.player.average_values())
-        10.0
-
-        If all layers lie above the threshold, all get the same (original)
-        precipitation value:
-
-        >>> zlayers(4201.0, 4601.0, 5001.0, 5401.0, 5801.0)
-        >>> derived.zmean.update()
-        >>> model.calc_player_v1()
-        >>> fluxes.player
-        player(10.0, 10.0, 10.0, 10.0, 10.0)
-
-        The last example demonstrates that the water balance remains intact for layers
-        with different sizes:
-
-        >>> zlayers(3201.0, 3601.0, 4001.0, 4401.0, 4801.0)
-        >>> control.layerarea(0.3, 0.2, 0.2, 0.2, 0.1)
-        >>> derived.zmean.update()
-        >>> model.calc_player_v1()
-        >>> fluxes.player
-        player(8.1337, 9.583241, 11.286484, 11.286484, 11.286484)
-        >>> round_(fluxes.player.average_values())
-        10.0
     """
 
-    CONTROLPARAMETERS = (
-        snow_control.NLayers,
-        snow_control.ZLayers,
-        snow_control.LayerArea,
-        snow_control.GradP,
-    )
-    DERIVEDPARAMETERS = (snow_derived.ZMean,)
-    FIXEDPARAMETERS = (snow_fixed.ZThreshold,)
+    CONTROLPARAMETERS = (snow_control.NLayers,)
+    DERIVEDPARAMETERS = (snow_derived.RelPLayer,)
     REQUIREDSEQUENCES = (snow_inputs.P,)
     RESULTSEQUENCES = (snow_fluxes.PLayer,)
 
@@ -135,22 +56,10 @@ class Calc_PLayer_V1(modeltools.Method):
     def __call__(model: modeltools.Model, /) -> None:
         con = model.parameters.control.fastaccess
         der = model.parameters.derived.fastaccess
-        fix = model.parameters.fixed.fastaccess
         inp = model.sequences.inputs.fastaccess
         flu = model.sequences.fluxes.fastaccess
-
-        p: float = 0.0
         for k in range(con.nlayers):
-            if con.zlayers[k] <= fix.zthreshold:
-                delta: float = con.zlayers[k] - der.zmean
-            else:
-                delta = max(fix.zthreshold - der.zmean, 0.0)
-            flu.player[k] = inp.p * modelutils.exp(con.gradp * delta)
-            p += flu.player[k] * con.layerarea[k]
-
-        if p > 0.0:
-            for k in range(con.nlayers):
-                flu.player[k] = flu.player[k] / p * inp.p
+            flu.player[k] = inp.p * der.relplayer[k]
 
 
 class Return_T_V1(modeltools.Method):

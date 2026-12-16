@@ -154,8 +154,9 @@ class RoughnessLength(
         self.values = numpy.clip(0.13 * cropheight, 0.00013, None)
 
 
-class AerodynamicResistanceFactor(evap_parameters.LandMonthParameter):
-    """Factor for calculating aerodynamic resistance [-]."""
+class AerodynamicResistanceFactorAMBAV(evap_parameters.LandMonthParameter):
+    """Factor for calculating aerodynamic resistance according to
+    :cite:t:`ref-Löpmeier2014` [-]."""
 
     SPAN = (0.0, None)
 
@@ -176,11 +177,11 @@ class AerodynamicResistanceFactor(evap_parameters.LandMonthParameter):
         >>> derived.roughnesslength(
         ...     ANY=[0.00013, 0.00013, 0.0013, 0.013, 0.13, 0.26, 0.39, 0.52, 0.65,
         ...          1.3, 1.95, 2.6])
-        >>> derived.aerodynamicresistancefactor.update()
-        >>> derived.aerodynamicresistancefactor
-        aerodynamicresistancefactor(ANY=[752.975177, 752.975177, 476.301466,
-                                         262.708041, 112.194903, 94.0, 94.0, 94.0,
-                                         94.0, 94.0, 94.0, 94.0])
+        >>> derived.aerodynamicresistancefactorambav.update()
+        >>> derived.aerodynamicresistancefactorambav
+        aerodynamicresistancefactorambav(ANY=[752.975177, 752.975177, 476.301466,
+                                              262.708041, 112.194903, 94.0, 94.0,
+                                              94.0, 94.0, 94.0, 94.0, 94.0])
         """
         pars = self.subpars.pars
         z0 = pars.derived.roughnesslength.values
@@ -188,3 +189,77 @@ class AerodynamicResistanceFactor(evap_parameters.LandMonthParameter):
         self.values = numpy.clip(
             numpy.log(10.0 / z0) * numpy.log(10.0 / z0) / 0.41**2, min_, None
         )
+
+
+class AerodynamicResistanceFactorMORSIM(evap_parameters.LandMonthParameter):
+    """Factor for calculating aerodynamic resistance according to :cite:t:`ref-LARSIM`
+    [-]."""
+
+    SPAN = (0.0, None)
+
+    CONTROLPARAMETERS = (evap_control.CropHeight,)
+
+    def update(self) -> None:
+        r"""Update |AerodynamicResistanceFactorMORSIM| based on
+        :cite:t:`ref-Thompson1981` (:math:`z_0` after :cite:t:`ref-Quast1997`).
+
+        .. math::
+          F = \begin{cases}
+          6.25 \cdot ln\left(\frac{10}{z_0}\right)^2 &|\ H < 10
+          \\
+          94 &|\ H \geq 10
+          \end{cases}
+          \\ \\
+          z_0 = 0.021 + 0.163 \cdot H
+          \\ \\
+          F = AerodynamicResistanceFactorMORSIM \\
+          H = CropHeight
+
+        The factor decreases with increasing crop height.  However, when reaching a
+        crop height of 10 m, it increases discontinuously and remains constant above:
+
+        >>> from hydpy.models.evap import *
+        >>> parameterstep()
+        >>> cropheight(
+        ...     ANY=[0.0, 0.5, 1.0, 2.0, 5.0, 8.0, 9.0, 9.9, 10.0, 11.0, 12.0, 30.0])
+        >>> derived.aerodynamicresistancefactormorsim.update()
+        >>> derived.aerodynamicresistancefactormorsim
+        aerodynamicresistancefactormorsim(ANY=[237.608192, 131.129843, 99.770363,
+                                               70.602661, 38.493083, 25.532118,
+                                               22.68503, 20.501104, 94.0, 94.0,
+                                               94.0, 94.0])
+
+        One could use a threshold crop height of 1.14 m instead of 10 m to remove this
+        discontinuity:
+
+        :math:`1.1404411695422059 = \frac{\frac{10}{\exp\sqrt{94/6.25}}-0.021}{0.163}`
+        """
+        cropheight = self.subpars.pars.control.cropheight.values
+        z0 = 0.021 + 0.163 * cropheight
+        self.values = numpy.where(
+            cropheight < 10.0, 6.25 * numpy.log(10.0 / z0) ** 2, 94.0
+        )
+
+
+class SoilSurfaceWeight(evap_parameters.LandMonthParameter):
+    """Weight of the soil surface resistance when calculating the actual surface
+    resistance during daytime [-]."""
+
+    SPAN = (0.0, 1.0)
+
+    CONTROLPARAMETERS = (evap_control.LeafAreaIndex,)
+
+    def update(self) -> None:
+        r"""Calculate the weight based on
+        :math:`SoilSurfaceWeight = 0.7^{LeafAreaIndex}` :cite:p:`ref-Grant1975`.
+
+        >>> from hydpy.models.evap import *
+        >>> parameterstep()
+        >>> leafareaindex(
+        ...     ANY=[0.0, 0.1, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 15.0])
+        >>> derived.soilsurfaceweight.update()
+        >>> derived.soilsurfaceweight
+        soilsurfaceweight(ANY=[1.0, 0.964961, 0.83666, 0.7, 0.49, 0.343, 0.2401,
+                               0.16807, 0.117649, 0.057648, 0.028248, 0.004748])
+        """
+        self.values = 0.7**self.subpars.pars.control.leafareaindex.values

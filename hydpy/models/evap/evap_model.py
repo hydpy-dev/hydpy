@@ -2913,19 +2913,9 @@ class Calc_AerodynamicResistance_V1(modeltools.Method):
     r"""Calculate the aerodynamic resistance according to :cite:t:`ref-LARSIM` and
     based on :cite:t:`ref-Thompson1981`.
 
-    Basic equations (:math:`z_0` after :cite:t:`ref-Quast1997`):
+    Basic equation:
       .. math::
-        AerodynamicResistance = \begin{cases}
-        \frac{6.25}{WindSpeed10m} \cdot ln\left(\frac{10}{z_0}\right)^2
-        &|\
-        CropHeight < 10
-        \\
-        \frac{94}{WindSpeed10m}
-        &|\
-        CropHeight \geq 10
-        \end{cases}
-
-      :math:`z_0 = 0.021 + 0.163 \cdot CropHeight`
+        AerodynamicResistance = AerodynamicResistanceFactorMORSIM / WindSpeed10m
 
     Examples:
 
@@ -2941,7 +2931,13 @@ class Calc_AerodynamicResistance_V1(modeltools.Method):
         >>> constants = Constants(
         ...     WOOD=WOOD, TREES=TREES, BUSH=BUSH, ACRE=ACRE, WATER=WATER)
         >>> from hydpy.models.evap.evap_control import HRUType, CropHeight
-        >>> with HRUType.modify_constants(constants), CropHeight.modify_rows(constants):
+        >>> from hydpy.models.evap.evap_derived import (
+        ...     AerodynamicResistanceFactorMORSIM)
+        >>> with (
+        ...     HRUType.modify_constants(constants),
+        ...     CropHeight.modify_rows(constants),
+        ...     AerodynamicResistanceFactorMORSIM.modify_rows(constants),
+        ... ):
         ...     from hydpy.models.evap import *
         ...     parameterstep()
         >>> nmbhru(5)
@@ -2949,15 +2945,16 @@ class Calc_AerodynamicResistance_V1(modeltools.Method):
         >>> derived.moy.update()
 
         Besides wind speed, aerodynamic resistance depends on the crop height, which
-        typically differs between land types and, for vegetated surfaces, months.  In
-        the first example, we set different crop heights for different land types to
-        cover the relevant range of values:
+        typically differs between land types and, for vegetated surfaces, months.  We
+        set different crop heights for different land types to cover the relevant range
+        of values:
 
         >>> cropheight.water_jan = 0.0
         >>> cropheight.acre_jan = 1.0
         >>> cropheight.bush_jan = 5.0
         >>> cropheight.trees_jan = 10.0
         >>> cropheight.wood_jan = 30.0
+        >>> derived.aerodynamicresistancefactormorsim.update()
         >>> factors.windspeed10m = 3.0
         >>> model.idx_sim = 1
         >>> model.calc_aerodynamicresistance_v1()
@@ -2965,34 +2962,15 @@ class Calc_AerodynamicResistance_V1(modeltools.Method):
         aerodynamicresistance(79.202731, 33.256788, 12.831028, 31.333333,
                               31.333333)
 
-        The last example shows a decrease in resistance with increasing crop height for
-        the first three hydrological response units only.  However, when  reaching a
-        crop height of 10 m, the calculated resistance increases discontinuously (see
-        the fourth response unit) and remains constant above (see the fifth response
-        unit).  In the following example, we set unrealistic values to inspect this
-        behaviour more closely:
-
-        >>> cropheight.water_feb = 8.0
-        >>> cropheight.acre_feb = 9.0
-        >>> cropheight.bush_feb = 10.0
-        >>> cropheight.trees_feb = 11.0
-        >>> cropheight.wood_feb = 12.0
-        >>> model.idx_sim = 2
-        >>> model.calc_aerodynamicresistance_v1()
-        >>> factors.aerodynamicresistance
-        aerodynamicresistance(8.510706, 7.561677, 31.333333, 31.333333,
-                              31.333333)
-
-        One could use a threshold crop height of 1.14 m instead of 10 m to remove this
-        discontinuity:
-
-        :math:`1.1404411695422059 = \frac{\frac{10}{\exp\sqrt{94/6.25}}-0.021}{0.163}`
+        See the documentation on parameter |AerodynamicResistanceFactorMORSIM| for the
+        reason why the resistance is larger for the trees than for the smaller bushes.
 
         The last example shows the inverse relationship between resistance and wind
         speed.  For zero wind speed, resistance becomes infinite:
 
         >>> from hydpy import print_vector
         >>> cropheight(2.0)
+        >>> derived.aerodynamicresistancefactormorsim.update()
         >>> for ws in (0.0, 0.1, 1.0, 10.0):
         ...     factors.windspeed10m = ws
         ...     model.calc_aerodynamicresistance_v1()
@@ -3007,12 +2985,11 @@ class Calc_AerodynamicResistance_V1(modeltools.Method):
             >>> del pub.timegrids
     """
 
-    CONTROLPARAMETERS = (
-        evap_control.NmbHRU,
-        evap_control.HRUType,
-        evap_control.CropHeight,
+    CONTROLPARAMETERS = (evap_control.NmbHRU, evap_control.HRUType)
+    DERIVEDPARAMETERS = (
+        evap_derived.MOY,
+        evap_derived.AerodynamicResistanceFactorMORSIM,
     )
-    DERIVEDPARAMETERS = (evap_derived.MOY,)
     REQUIREDSEQUENCES = (evap_factors.WindSpeed10m,)
     RESULTSEQUENCES = (evap_factors.AerodynamicResistance,)
 
@@ -3023,19 +3000,12 @@ class Calc_AerodynamicResistance_V1(modeltools.Method):
         fac = model.sequences.factors.fastaccess
         if fac.windspeed10m > 0.0:
             for k in range(con.nmbhru):
-                ch: float = con.cropheight[
-                    con.hrutype[k] - con._cropheight_rowmin,
-                    der.moy[model.idx_sim] - con._cropheight_columnmin,
+                f: float = der.aerodynamicresistancefactormorsim[
+                    con.hrutype[k] - der._aerodynamicresistancefactormorsim_rowmin,
+                    der.moy[model.idx_sim]
+                    - der._aerodynamicresistancefactormorsim_columnmin,
                 ]
-                if ch < 10.0:
-                    z0: float = 0.021 + 0.163 * ch
-                    fac.aerodynamicresistance[k] = (
-                        6.25
-                        / fac.windspeed10m
-                        * modelutils.power2(modelutils.log(10.0 / z0))
-                    )
-                else:
-                    fac.aerodynamicresistance[k] = 94.0 / fac.windspeed10m
+                fac.aerodynamicresistance[k] = f / fac.windspeed10m
         else:
             for k in range(con.nmbhru):
                 fac.aerodynamicresistance[k] = modelutils.inf
@@ -3046,7 +3016,7 @@ class Calc_AerodynamicResistance_V2(modeltools.Method):
 
     Basic equation:
       .. math::
-        AerodynamicResistance = AerodynamicResistanceFactor / WindSpeed10m
+        AerodynamicResistance = AerodynamicResistanceFactorAMBAV / WindSpeed10m
 
     Examples:
 
@@ -3060,8 +3030,14 @@ class Calc_AerodynamicResistance_V2(modeltools.Method):
         >>> constants = Constants(
         ...     WOOD=WOOD, TREES=TREES, BUSH=BUSH, ACRE=ACRE, WATER=WATER)
         >>> from hydpy.models.evap.evap_control import HRUType, CropHeight
-        >>> from hydpy.models.evap.evap_derived import AerodynamicResistanceFactor, RoughnessLength  # pylint: disable=line-too-long
-        >>> with HRUType.modify_constants(constants), CropHeight.modify_rows(constants), AerodynamicResistanceFactor.modify_rows(constants), RoughnessLength.modify_rows(constants) :  # pylint: disable=line-too-long
+        >>> from hydpy.models.evap.evap_derived import (
+        ...     AerodynamicResistanceFactorAMBAV, RoughnessLength)
+        >>> with (
+        ...     HRUType.modify_constants(constants),
+        ...     CropHeight.modify_rows(constants),
+        ...     AerodynamicResistanceFactorAMBAV.modify_rows(constants),
+        ...     RoughnessLength.modify_rows(constants),
+        ... ):
         ...     from hydpy.models.evap import *
         ...     parameterstep()
         >>> nmbhru(5)
@@ -3077,7 +3053,7 @@ class Calc_AerodynamicResistance_V2(modeltools.Method):
         >>> cropheight.trees_jan = 10.0
         >>> cropheight.wood_jan = 30.0
         >>> derived.roughnesslength.update()
-        >>> derived.aerodynamicresistancefactor.update()
+        >>> derived.aerodynamicresistancefactorambav.update()
         >>> factors.windspeed10m = 3.0
         >>> model.idx_sim = 1
         >>> model.calc_aerodynamicresistance_v2()
@@ -3099,7 +3075,10 @@ class Calc_AerodynamicResistance_V2(modeltools.Method):
     """
 
     CONTROLPARAMETERS = (evap_control.NmbHRU, evap_control.HRUType)
-    DERIVEDPARAMETERS = (evap_derived.MOY, evap_derived.AerodynamicResistanceFactor)
+    DERIVEDPARAMETERS = (
+        evap_derived.MOY,
+        evap_derived.AerodynamicResistanceFactorAMBAV,
+    )
     REQUIREDSEQUENCES = (evap_factors.WindSpeed10m,)
     RESULTSEQUENCES = (evap_factors.AerodynamicResistance,)
 
@@ -3111,9 +3090,10 @@ class Calc_AerodynamicResistance_V2(modeltools.Method):
 
         if fac.windspeed10m > 0.0:
             for k in range(con.nmbhru):
-                f: float = der.aerodynamicresistancefactor[
-                    con.hrutype[k] - der._aerodynamicresistancefactor_rowmin,
-                    der.moy[model.idx_sim] - der._aerodynamicresistancefactor_columnmin,
+                f: float = der.aerodynamicresistancefactorambav[
+                    con.hrutype[k] - der._aerodynamicresistancefactorambav_rowmin,
+                    der.moy[model.idx_sim]
+                    - der._aerodynamicresistancefactorambav_columnmin,
                 ]
                 fac.aerodynamicresistance[k] = f / fac.windspeed10m
         else:
@@ -3663,8 +3643,8 @@ class Calc_ActualSurfaceResistance_V1(modeltools.Method):
       \left(\frac{w}{SR_{day}} + \frac{1 - w}{SR_{night}}\right)^{-1}`
 
       :math:`SR_{day} =
-      \left(\frac{1-0.7^{LeafAreaIndex}}{LanduseSurfaceResistance} +
-      \frac{0.7^{LeafAreaIndex}}{SoilSurfaceResistance}\right)^{-1}`
+      \left(\frac{1 - SoilSurfaceWeight}{LanduseSurfaceResistance} +
+      \frac{SoilSurfaceWeight}{SoilSurfaceResistance}\right)^{-1}`
 
       :math:`SR_{night} =
       \left(\frac{LeafAreaIndex}{2500} + \frac{1}{SoilSurfaceResistance}\right)^{-1}`
@@ -3685,8 +3665,12 @@ class Calc_ActualSurfaceResistance_V1(modeltools.Method):
         >>> constants = Constants(
         ...     WOOD=WOOD, TREES=TREES, BUSH=BUSH, ACRE=ACRE, WATER=WATER)
         >>> from hydpy.models.evap.evap_control import HRUType, LeafAreaIndex
-        >>> with HRUType.modify_constants(constants), \
-        ...         LeafAreaIndex.modify_rows(constants):
+        >>> from hydpy.models.evap.evap_derived import SoilSurfaceWeight
+        >>> with (
+        ...     HRUType.modify_constants(constants),
+        ...     LeafAreaIndex.modify_rows(constants),
+        ...     SoilSurfaceWeight.modify_rows(constants),
+        ... ):
         ...     from hydpy.models.evap import *
         ...     parameterstep()
         >>> nmbhru(4)
@@ -3717,6 +3701,7 @@ class Calc_ActualSurfaceResistance_V1(modeltools.Method):
         >>> leafareaindex.bush_may = 2.0
         >>> leafareaindex.trees_may = 5.0
         >>> leafareaindex.wood_may = 10.0
+        >>> derived.soilsurfaceweight.update()
 
         All four hydrological response units have identical soil- and land-use-related
         surface resistance values:
@@ -3765,6 +3750,7 @@ class Calc_ActualSurfaceResistance_V1(modeltools.Method):
         >>> derived.moy.update()
         >>> derived.hours.update()
         >>> leafareaindex.wood_jun = 5.0
+        >>> derived.soilsurfaceweight.update()
         >>> model.idx_sim = 2
         >>> factors.possiblesunshineduration = 1.0
         >>> model.calc_actualsurfaceresistance_v1()
@@ -3792,7 +3778,11 @@ class Calc_ActualSurfaceResistance_V1(modeltools.Method):
         evap_control.Soil,
         evap_control.LeafAreaIndex,
     )
-    DERIVEDPARAMETERS = (evap_derived.MOY, evap_derived.Hours)
+    DERIVEDPARAMETERS = (
+        evap_derived.MOY,
+        evap_derived.Hours,
+        evap_derived.SoilSurfaceWeight,
+    )
     REQUIREDSEQUENCES = (
         evap_factors.PossibleSunshineDuration,
         evap_factors.SoilSurfaceResistance,
@@ -3812,9 +3802,12 @@ class Calc_ActualSurfaceResistance_V1(modeltools.Method):
                     con.hrutype[k] - con._leafareaindex_rowmin,
                     der.moy[model.idx_sim] - con._leafareaindex_columnmin,
                 ]
-                invsrday: float = (
-                    (1.0 - 0.7**lai) / fac.landusesurfaceresistance[k]
-                ) + 0.7**lai / fac.soilsurfaceresistance[k]
+                weight: float = der.soilsurfaceweight[
+                    con.hrutype[k] - der._soilsurfaceweight_rowmin,
+                    der.moy[model.idx_sim] - der._soilsurfaceweight_columnmin,
+                ]
+                invsrday: float = (1.0 - weight) / fac.landusesurfaceresistance[k]
+                invsrday += weight / fac.soilsurfaceresistance[k]
                 invsrnight: float = lai / 2500.0 + 1.0 / fac.soilsurfaceresistance[k]
                 w: float = fac.possiblesunshineduration / der.hours
                 fac.actualsurfaceresistance[k] = 1.0 / (
@@ -7442,7 +7435,7 @@ class Determine_PotentialInterceptionEvaporation_V1(modeltools.AutoMethod):
         evap_derived.Days,
         evap_derived.MOY,
         evap_derived.NmbLogEntries,
-        evap_derived.AerodynamicResistanceFactor,
+        evap_derived.AerodynamicResistanceFactorAMBAV,
     )
     FIXEDPARAMETERS = (
         evap_fixed.StefanBoltzmannConstant,
@@ -7558,11 +7551,14 @@ class Determine_InterceptionEvaporation_V2(modeltools.AutoMethod):
         evap_control.Water,
         evap_control.MeasuringHeightWindSpeed,
         evap_control.Albedo,
-        evap_control.CropHeight,
         evap_control.Emissivity,
         evap_control.AverageSoilHeatFlux,
     )
-    DERIVEDPARAMETERS = (evap_derived.MOY, evap_derived.NmbLogEntries)
+    DERIVEDPARAMETERS = (
+        evap_derived.MOY,
+        evap_derived.NmbLogEntries,
+        evap_derived.AerodynamicResistanceFactorMORSIM,
+    )
     FIXEDPARAMETERS = (
         evap_fixed.StefanBoltzmannConstant,
         evap_fixed.FactorCounterRadiation,
@@ -7761,7 +7757,11 @@ class Determine_SoilEvapotranspiration_V3(modeltools.AutoMethod):
         evap_control.MaxSoilWater,
         evap_control.SoilMoistureLimit,
     )
-    DERIVEDPARAMETERS = (evap_derived.Hours, evap_derived.MOY)
+    DERIVEDPARAMETERS = (
+        evap_derived.Hours,
+        evap_derived.MOY,
+        evap_derived.SoilSurfaceWeight,
+    )
     FIXEDPARAMETERS = (
         evap_fixed.StefanBoltzmannConstant,
         evap_fixed.HeatOfCondensation,

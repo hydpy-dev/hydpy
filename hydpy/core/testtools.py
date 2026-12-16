@@ -2091,17 +2091,25 @@ and PotentialInterceptionEvaporation
     return "\n".join(results)
 
 
-_EXPONENT2FUNCTION: Final = {2: "power2", 3: "power3", 4: "power4", 10: "power10"}
+_EXPONENT2FUNCTION: Final = {
+    2.0: "power2",
+    3.0: "power3",
+    4.0: "power4",
+    10.0: "power10",
+    0.5: "root2",
+    0.25: "root4",
+}
 
 
 def check_poweroperators(method: type[modeltools.Method], indent: int = 0) -> str:
     """Check if the given |Method| subclass applies the power operator in cases where
-    a function of module |modelutils| works more efficiently.
+    the functions of module |modelutils| work more efficiently.
 
     For example, Cython translates `x ** 2` into a call to the general power function
     of C, which is much slower than the inlined multiplication of |modelutils.power2|.
-    So, |check_poweroperators| reports the following power operations with the
-    literal exponents 2, 3, 4, and 10:
+    This also applies to all other constant exponents that are multiples of 1/4, as one
+    can replace them with multiplications and square roots.  |check_poweroperators|
+    suggests the suitable function, if available:
 
     >>> from hydpy.core.modeltools import Method
     >>> class Calc_Test_V1(Method):
@@ -2111,21 +2119,37 @@ def check_poweroperators(method: type[modeltools.Method], indent: int = 0) -> st
     ...             1.0 + 2.0
     ...         ) ** 3.0
     ...         x **= 4
-    ...         x = x ** 10
-    ...         x = x ** x
+    ...         x = x ** 10 + x ** (1.0 / 2.0) + x ** 0.25
     >>> from hydpy.core.testtools import check_poweroperators
     >>> print(check_poweroperators(Calc_Test_V1, indent=4))
         Replace `2.0 ** 2` with `modelutils.power2(2.0)`.
+        Replace `2.0 ** 0.5` with `modelutils.root2(2.0)`.
         Replace `(1.0 + 2.0) ** 3.0` with `modelutils.power3(1.0 + 2.0)`.
         Replace `x **= 4` with `x = modelutils.power4(x)`.
         Replace `x ** 10` with `modelutils.power10(x)`.
+        Replace `x ** (1.0 / 2.0)` with `modelutils.root2(x)`.
+        Replace `x ** 0.25` with `modelutils.root4(x)`.
 
-    It does not report any other power operations, so it has nothing to complain about
-    for methods like |evap_model.Calc_DailyNetLongwaveRadiation_V1|, which applies the
-    power operator with an exponent of 1/7:
+    Otherwise, it gives a more general hint:
 
-    >>> from hydpy.models.evap.evap_model import Calc_DailyNetLongwaveRadiation_V1
-    >>> print(check_poweroperators(Calc_DailyNetLongwaveRadiation_V1))
+    >>> class Calc_Test_V1(Method):
+    ...     @staticmethod
+    ...     def __call__(model) -> None:
+    ...         x = 2.0 ** 6 + 2.0 ** (3.0 / 2.0)
+    >>> print(check_poweroperators(Calc_Test_V1))
+    Replace `2.0 ** 6` with a combination of the `power` and `root` functions of \
+module `modelutils`.
+    Replace `2.0 ** (3.0 / 2.0)` with a combination of the `power` and `root` \
+functions of module `modelutils`.
+
+    It reports neither other constant exponents nor exponents depending on variables:
+
+    >>> class Calc_Test_V1(Method):
+    ...     @staticmethod
+    ...     def __call__(model) -> None:
+    ...         x = 2.0 ** (2.0 / 3.0)
+    ...         x = x ** x
+    >>> print(check_poweroperators(Calc_Test_V1))
     <BLANKLINE>
     """
     blanks = " " * indent
@@ -2135,24 +2159,23 @@ def check_poweroperators(method: type[modeltools.Method], indent: int = 0) -> st
         if isinstance(node, (ast.BinOp, ast.AugAssign)) and isinstance(
             node.op, ast.Pow
         ):
-            exponent = node.right if isinstance(node, ast.BinOp) else node.value
-            try:
-                value = ast.literal_eval(exponent)
-            except ValueError:
-                continue
-            if (function := _EXPONENT2FUNCTION.get(value)) is not None:
-                if isinstance(node, ast.BinOp):
-                    old = ast.get_source_segment(source, node)
-                    new = (
-                        f"modelutils.{function}"
-                        f"({ast.get_source_segment(source, node.left)})"
-                    )
-                else:
-                    target = ast.get_source_segment(source, node.target)
-                    old = ast.get_source_segment(source, node)
-                    new = f"{target} = modelutils.{function}({target})"
-                message = f"{blanks}Replace `{old}` with `{new}`."
-                results.append((node.lineno, node.col_offset, message))
+            if isinstance(node, ast.BinOp):
+                base, exponent, prefix = node.left, node.right, ""
+            else:
+                base, exponent = node.target, node.value
+                prefix = f"{ast.unparse(base)} = "
+            if not any(isinstance(subnode, ast.Name) for subnode in ast.walk(exponent)):
+                value = float(eval(ast.unparse(exponent)))
+                if (4.0 * value).is_integer():
+                    if (function := _EXPONENT2FUNCTION.get(value)) is None:
+                        new = (
+                            "a combination of the `power` and `root` functions of "
+                            "module `modelutils`"
+                        )
+                    else:
+                        new = f"`{prefix}modelutils.{function}({ast.unparse(base)})`"
+                    message = f"{blanks}Replace `{ast.unparse(node)}` with {new}."
+                    results.append((node.lineno, node.col_offset, message))
     return "\n".join(result[-1] for result in sorted(results))
 
 

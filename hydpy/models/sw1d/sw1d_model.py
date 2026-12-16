@@ -234,9 +234,9 @@ class Calc_MaxTimeStep_V1(modeltools.Method):
         fix = model.parameters.fixed.fastaccess
         fac = model.sequences.factors.fastaccess
         if fac.waterdepth > 0.0:
-            fac.maxtimestep = (con.timestepfactor * 1000.0 * der.lengthmin) / (
-                fix.gravitationalacceleration * fac.waterdepth
-            ) ** 0.5
+            fac.maxtimestep = (
+                con.timestepfactor * 1000.0 * der.lengthmin
+            ) / modelutils.root2(fix.gravitationalacceleration * fac.waterdepth)
         else:
             fac.maxtimestep = modelutils.inf
 
@@ -354,7 +354,7 @@ class Calc_MaxTimeStep_V3(modeltools.Method):
         if h > 0.0:
             c: float = con.flowcoefficient
             g: float = fix.gravitationalacceleration
-            cel: float = c * (2.0 * g * h) ** 0.5
+            cel: float = c * modelutils.root2(2.0 * g * h)
             fac.maxtimestep = con.timestepfactor * 1000.0 * con.lengthupstream / cel
         else:
             fac.maxtimestep = modelutils.inf
@@ -527,7 +527,7 @@ class Calc_MaxTimeStep_V5(modeltools.Method):
             g: float = fix.gravitationalacceleration
             lu: float = fac.waterlevelupstream
             ld: float = fac.waterleveldownstream
-            cel: float = c * h * (2.0 * g * modelutils.fabs(lu - ld)) ** 0.5
+            cel: float = c * h * modelutils.root2(2.0 * g * modelutils.fabs(lu - ld))
             if cel == 0.0:
                 fac.maxtimestep = modelutils.inf
             else:
@@ -1426,8 +1426,8 @@ class Calc_Discharge_V1(modeltools.Method):
                 * fac.timestep
                 / modelutils.power2(con.stricklercoefficient)
                 * modelutils.fabs(sta.discharge)
-                * fac.wettedperimeter ** (4.0 / 3.0)
-                / fac.wettedarea ** (7.0 / 3.0)
+                * (fac.wettedperimeter / fac.wettedarea) ** (4.0 / 3.0)
+                / fac.wettedarea
             )
             sta.discharge = (nominator1 + nominator2) / denominator
         else:
@@ -1489,7 +1489,7 @@ class Calc_Discharge_V2(modeltools.Method):
             w: float = con.crestwidth
             c: float = con.flowcoefficient
             g: float = fix.gravitationalacceleration
-            sta.discharge = w * 2.0 / 3.0 * c * (2.0 * g) ** 0.5 * h ** (3.0 / 2.0)
+            sta.discharge = w * 2.0 / 3.0 * c * h * modelutils.root2(2.0 * g * h)
         else:
             sta.discharge = 0.0
 
@@ -1684,9 +1684,9 @@ class Calc_Discharge_V3(modeltools.Method):
             lu: float = fac.waterlevelupstream
             ld: float = fac.waterleveldownstream
             if ld < lu:
-                sta.discharge = w * c * h * (2.0 * g * (lu - ld)) ** 0.5
+                sta.discharge = w * c * h * modelutils.root2(2.0 * g * (lu - ld))
             else:
-                sta.discharge = -w * c * h * (2.0 * g * (ld - lu)) ** 0.5
+                sta.discharge = -w * c * h * modelutils.root2(2.0 * g * (ld - lu))
             sta.discharge *= 1.0 - smoothutils.filter_norm(lu, ld, con.dampingradius)
         else:
             sta.discharge = 0.0

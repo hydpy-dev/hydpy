@@ -387,7 +387,8 @@ class Calc_Perc_V1(modeltools.Method):
         flu = model.sequences.fluxes.fastaccess
         sta = model.sequences.states.fastaccess
         flu.perc = sta.s * (
-            1.0 - (1.0 + modelutils.power4(sta.s / con.x1 / der.beta)) ** -0.25
+            1.0
+            - 1.0 / modelutils.root4(1.0 + modelutils.power4(sta.s / con.x1 / der.beta))
         )
 
 
@@ -728,7 +729,8 @@ class Calc_FR_V1(modeltools.Method):
         con = model.parameters.control.fastaccess
         flu = model.sequences.fluxes.fastaccess
         sta = model.sequences.states.fastaccess
-        flu.fr = con.x2 * (sta.r / con.x3) ** 3.5
+        r: float = sta.r / con.x3
+        flu.fr = con.x2 * modelutils.power3(r) * modelutils.root2(r)
 
 
 class Calc_FR_V2(modeltools.Method):
@@ -894,7 +896,9 @@ class Calc_QR_V1(modeltools.Method):
         con = model.parameters.control.fastaccess
         flu = model.sequences.fluxes.fastaccess
         sta = model.sequences.states.fastaccess
-        flu.qr = sta.r * (1.0 - (1.0 + modelutils.power4(sta.r / con.x3)) ** -0.25)
+        flu.qr = sta.r * (
+            1.0 - 1.0 / modelutils.root4(1.0 + modelutils.power4(sta.r / con.x3))
+        )
 
 
 class Update_R_V3(modeltools.Method):

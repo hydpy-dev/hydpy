@@ -914,7 +914,7 @@ class PyxWriter:
         add(0, "from libc.math cimport NAN as nan")
         add(0, "from libc.math cimport INFINITY as inf")
         add(0, "from hydpy.cythons.autogen.mathutils cimport power2, power3, power4")
-        add(0, "from hydpy.cythons.autogen.mathutils cimport power10")
+        add(0, "from hydpy.cythons.autogen.mathutils cimport power10, root2, root4")
         add(0, "import cython")
         add(0, "from cpython.mem cimport PyMem_Malloc")
         add(0, "from cpython.mem cimport PyMem_Realloc")
@@ -3344,6 +3344,36 @@ def power10(double: float) -> float:
     59049.0
     """
     return mathutils.power10(double)
+
+
+def root2(double: float) -> float:
+    """Return the square root of the given |float| object.
+
+    Using this function in Cython code (including model methods) is much faster than
+    the general power function Cython uses for translating `x ** 0.5`, because
+    processors provide a special instruction for square roots.  It is also at least as
+    accurate:
+
+    >>> from hydpy.cythons.modelutils import root2
+    >>> root2(9.0)
+    3.0
+    """
+    return mathutils.root2(double)
+
+
+def root4(double: float) -> float:
+    """Return the fourth root of the given |float| object.
+
+    Using this function in Cython code (including model methods) is much faster than
+    the general power function Cython uses for translating `x ** 0.25`, because it
+    consists of two square root calculations.  These imply two roundings, so the result
+    can deviate slightly more from the exact value:
+
+    >>> from hydpy.cythons.modelutils import root4
+    >>> root4(81.0)
+    3.0
+    """
+    return mathutils.root4(double)
 
 
 inf: Final = _inf

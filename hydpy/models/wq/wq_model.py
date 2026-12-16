@@ -282,9 +282,9 @@ class Calc_WaterDepth_V2(modeltools.Method):
                     w += con.bottomwidths[i]
                     ss: float = con.sideslopes[i]
                     if ss > 1e-10:
-                        d += ((4.0 * ss * a + modelutils.power2(w)) ** 0.5 - w) / (
-                            2.0 * ss
-                        )
+                        d += (
+                            modelutils.root2(4.0 * ss * a + modelutils.power2(w)) - w
+                        ) / (2.0 * ss)
                     else:
                         d += a / w
                 fac.waterdepth = d
@@ -481,7 +481,7 @@ class Calc_WaterDepth_V4(modeltools.Method):
             fac.waterdepth = (
                 con.heights[i]
                 - con.heights[0]
-                + 2.0 * a / (w + (modelutils.power2(w) + 4.0 * s * a) ** 0.5)
+                + 2.0 * a / (w + modelutils.root2(modelutils.power2(w) + 4.0 * s * a))
             )
 
 
@@ -1417,13 +1417,13 @@ class Calc_WettedPerimeters_V1(modeltools.Method):
                 wb: float = con.bottomwidths[i]
                 ss: float = con.sideslopes[i]
                 if d < ht:
-                    fac.wettedperimeters[i] = (
-                        wb + 2.0 * d * (modelutils.power2(ss) + 1.0) ** 0.5
+                    fac.wettedperimeters[i] = wb + 2.0 * d * modelutils.root2(
+                        modelutils.power2(ss) + 1.0
                     )
                 else:
                     fac.wettedperimeters[i] = (
                         wb
-                        + 2.0 * ht * (modelutils.power2(ss) + 1.0) ** 0.5
+                        + 2.0 * ht * modelutils.root2(modelutils.power2(ss) + 1.0)
                         + 2.0 * (d - ht)
                     )
 
@@ -2287,9 +2287,9 @@ class Calc_Discharges_V1(modeltools.Method):
                 flu.discharges[i] = (
                     con.calibrationfactors[i]
                     * con.stricklercoefficients[i]
-                    * con.bottomslope**0.5
-                    * fac.wettedareas[i] ** (5.0 / 3.0)
-                    / fac.wettedperimeters[i] ** (2.0 / 3.0)
+                    * modelutils.root2(con.bottomslope)
+                    * fac.wettedareas[i]
+                    * (fac.wettedareas[i] / fac.wettedperimeters[i]) ** (2.0 / 3.0)
                 )
             else:
                 flu.discharges[i] = 0.0
@@ -2347,9 +2347,9 @@ class Calc_Discharges_V2(modeltools.Method):
                 flu.discharges[i] = (
                     con.calibrationfactors[i]
                     * con.stricklercoefficients[i]
-                    * con.bottomslope**0.5
-                    * fac.flowareas[i] ** (5.0 / 3.0)
-                    / fac.flowperimeters[i] ** (2.0 / 3.0)
+                    * modelutils.root2(con.bottomslope)
+                    * fac.flowareas[i]
+                    * (fac.flowareas[i] / fac.flowperimeters[i]) ** (2.0 / 3.0)
                 )
             else:
                 flu.discharges[i] = 0.0
@@ -2518,7 +2518,7 @@ class Calc_DischargeDerivatives_V1(modeltools.Method):
                 fac.dischargederivatives[i] = (
                     con.calibrationfactors[i]
                     * con.stricklercoefficients[i]
-                    * con.bottomslope**0.5
+                    * modelutils.root2(con.bottomslope)
                     * (a / p) ** (2.0 / 3.0)
                     * (5.0 * p * da - 2.0 * a * dp)
                     / (3.0 * p)
@@ -2614,7 +2614,7 @@ class Calc_DischargeDerivatives_V2(modeltools.Method):
                 fac.dischargederivatives[i] = (
                     con.calibrationfactors[i]
                     * con.stricklercoefficients[i]
-                    * con.bottomslope**0.5
+                    * modelutils.root2(con.bottomslope)
                     * (a / p) ** (2.0 / 3.0)
                     * (5.0 * p * da - 2.0 * a * dp)
                     / (3.0 * p)

@@ -650,10 +650,18 @@ not even in the last binary digit.  Hence, mathematically equivalent formulation
 differ considerably in computation time.  The following rules aim to speed up
 simulation runs.
 
-Do not use the power operator with the literal exponents 2, 3, 4, and 10.  Cython
+Do not use the power operator if the exponent is a constant multiple of 1/4.  Cython
 translates `x ** 2` into a call to the general power function of C, which is much
-slower than the multiplication `x * x`.  Use the functions |modelutils.power2|,
-|modelutils.power3|, |modelutils.power4|, and |modelutils.power10| instead, which are
-inlined in Cython mode and return identical results in Python mode::
+slower than the multiplication `x * x`.  Use (combinations of) the functions
+|modelutils.power2|, |modelutils.power3|, |modelutils.power4|, |modelutils.power10|,
+|modelutils.root2|, and |modelutils.root4| instead, which are inlined in Cython mode
+and return identical results in Python mode::
 
-    flu.a[k] = modelutils.power2(fac.b[k] - 1.0)  # instead of (fac.b[k] - 1.0) ** 2
+    modelutils.power2(x - 1.0)  # instead of (x - 1.0) ** 2
+    x * modelutils.root2(y)  # instead of x ** 1.5
+
+Use the power operator for all other exponents.  For example, there is no function for
+cube roots, as the one provided by C is about as slow as the general power function.
+However, try to reduce the number of power operations::
+
+    x * (x / y) ** (2.0 / 3.0)  # instead of x ** (5.0 / 3.0) / y ** (2.0 / 3.0)

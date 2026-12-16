@@ -1234,9 +1234,7 @@ class Calc_QM_V1(modeltools.Method):
         aid = model.sequences.aides.fastaccess
         for i in range(con.gts):
             if aid.um[i] > 0.0:
-                aid.qm[i] = (
-                    der.mfm * aid.am[i] ** (5.0 / 3.0) / aid.um[i] ** (2.0 / 3.0)
-                )
+                aid.qm[i] = der.mfm * aid.am[i] * (aid.am[i] / aid.um[i]) ** (2.0 / 3.0)
             else:
                 aid.qm[i] = 0.0
 
@@ -1347,15 +1345,12 @@ class Calc_QMDH_V1(modeltools.Method):
         aid = model.sequences.aides.fastaccess
         for i in range(con.gts):
             if (aid.am[i] > 0.0) and (aid.um[i] > 0.0):
-                aid.qmdh[i] = der.mfm * (
-                    5.0
-                    * aid.am[i] ** (2.0 / 3.0)
-                    * aid.amdh[i]
-                    / (3.0 * aid.um[i] ** (2.0 / 3.0))
-                    - 2.0
-                    * aid.am[i] ** (5.0 / 3.0)
-                    * aid.umdh[i]
-                    / (3.0 * aid.um[i] ** (5.0 / 3.0))
+                r: float = aid.am[i] / aid.um[i]
+                aid.qmdh[i] = (
+                    der.mfm
+                    * r ** (2.0 / 3.0)
+                    * (5.0 * aid.amdh[i] - 2.0 * r * aid.umdh[i])
+                    / 3.0
                 )
             else:
                 aid.qmdh[i] = 0.0
@@ -1400,13 +1395,13 @@ class Calc_QLV_QRV_V1(modeltools.Method):
         for i in range(con.gts):
             if aid.ulv[i] > 0.0:
                 aid.qlv[i] = (
-                    der.mfv[0] * aid.alv[i] ** (5.0 / 3.0) / aid.ulv[i] ** (2.0 / 3.0)
+                    der.mfv[0] * aid.alv[i] * (aid.alv[i] / aid.ulv[i]) ** (2.0 / 3.0)
                 )
             else:
                 aid.qlv[i] = 0.0
             if aid.urv[i] > 0:
                 aid.qrv[i] = (
-                    der.mfv[1] * aid.arv[i] ** (5.0 / 3.0) / aid.urv[i] ** (2.0 / 3.0)
+                    der.mfv[1] * aid.arv[i] * (aid.arv[i] / aid.urv[i]) ** (2.0 / 3.0)
                 )
             else:
                 aid.qrv[i] = 0.0
@@ -1550,28 +1545,22 @@ class Calc_QLVDH_QRVDH_V1(modeltools.Method):
         aid = model.sequences.aides.fastaccess
         for i in range(con.gts):
             if (aid.alv[i] > 0.0) and (aid.ulv[i] > 0.0):
-                aid.qlvdh[i] = der.mfv[0] * (
-                    5.0
-                    * aid.alv[i] ** (2.0 / 3.0)
-                    * aid.alvdh[i]
-                    / (3.0 * aid.ulv[i] ** (2.0 / 3.0))
-                    - 2.0
-                    * aid.alv[i] ** (5.0 / 3.0)
-                    * aid.ulvdh[i]
-                    / (3.0 * aid.ulv[i] ** (5.0 / 3.0))
+                rl: float = aid.alv[i] / aid.ulv[i]
+                aid.qlvdh[i] = (
+                    der.mfv[0]
+                    * rl ** (2.0 / 3.0)
+                    * (5.0 * aid.alvdh[i] - 2.0 * rl * aid.ulvdh[i])
+                    / 3.0
                 )
             else:
                 aid.qlvdh[i] = 0.0
             if (aid.arv[i] > 0.0) and (aid.urv[i] > 0.0):
-                aid.qrvdh[i] = der.mfv[1] * (
-                    5.0
-                    * aid.arv[i] ** (2.0 / 3.0)
-                    * aid.arvdh[i]
-                    / (3.0 * aid.urv[i] ** (2.0 / 3.0))
-                    - 2.0
-                    * aid.arv[i] ** (5.0 / 3.0)
-                    * aid.urvdh[i]
-                    / (3.0 * aid.urv[i] ** (5.0 / 3.0))
+                rr: float = aid.arv[i] / aid.urv[i]
+                aid.qrvdh[i] = (
+                    der.mfv[1]
+                    * rr ** (2.0 / 3.0)
+                    * (5.0 * aid.arvdh[i] - 2.0 * rr * aid.urvdh[i])
+                    / 3.0
                 )
             else:
                 aid.qrvdh[i] = 0.0
@@ -1622,13 +1611,17 @@ class Calc_QLVR_QRVR_V1(modeltools.Method):
         for i in range(con.gts):
             if aid.ulvr[i] > 0.0:
                 aid.qlvr[i] = (
-                    der.mfv[0] * aid.alvr[i] ** (5.0 / 3.0) / aid.ulvr[i] ** (2.0 / 3.0)
+                    der.mfv[0]
+                    * aid.alvr[i]
+                    * (aid.alvr[i] / aid.ulvr[i]) ** (2.0 / 3.0)
                 )
             else:
                 aid.qlvr[i] = 0.0
             if aid.urvr[i] > 0.0:
                 aid.qrvr[i] = (
-                    der.mfv[1] * aid.arvr[i] ** (5.0 / 3.0) / aid.urvr[i] ** (2.0 / 3.0)
+                    der.mfv[1]
+                    * aid.arvr[i]
+                    * (aid.arvr[i] / aid.urvr[i]) ** (2.0 / 3.0)
                 )
             else:
                 aid.qrvr[i] = 0.0
@@ -1768,28 +1761,22 @@ class Calc_QLVRDH_QRVRDH_V1(modeltools.Method):
         aid = model.sequences.aides.fastaccess
         for i in range(con.gts):
             if (aid.alvr[i] > 0.0) and (aid.ulvr[i] > 0.0):
-                aid.qlvrdh[i] = der.mfv[0] * (
-                    5.0
-                    * aid.alvr[i] ** (2.0 / 3.0)
-                    * aid.alvrdh[i]
-                    / (3.0 * aid.ulvr[i] ** (2.0 / 3.0))
-                    - 2.0
-                    * aid.alvr[i] ** (5.0 / 3.0)
-                    * aid.ulvrdh[i]
-                    / (3.0 * aid.ulvr[i] ** (5.0 / 3.0))
+                rl: float = aid.alvr[i] / aid.ulvr[i]
+                aid.qlvrdh[i] = (
+                    der.mfv[0]
+                    * rl ** (2.0 / 3.0)
+                    * (5.0 * aid.alvrdh[i] - 2.0 * rl * aid.ulvrdh[i])
+                    / 3.0
                 )
             else:
                 aid.qlvrdh[i] = 0.0
             if (aid.arvr[i] > 0.0) and (aid.urvr[i] > 0.0):
-                aid.qrvrdh[i] = der.mfv[1] * (
-                    5.0
-                    * aid.arvr[i] ** (2.0 / 3.0)
-                    * aid.arvrdh[i]
-                    / (3.0 * aid.urvr[i] ** (2.0 / 3.0))
-                    - 2.0
-                    * aid.arvr[i] ** (5.0 / 3.0)
-                    * aid.urvrdh[i]
-                    / (3.0 * aid.urvr[i] ** (5.0 / 3.0))
+                rr: float = aid.arvr[i] / aid.urvr[i]
+                aid.qrvrdh[i] = (
+                    der.mfv[1]
+                    * rr ** (2.0 / 3.0)
+                    * (5.0 * aid.arvrdh[i] - 2.0 * rr * aid.urvrdh[i])
+                    / 3.0
                 )
             else:
                 aid.qrvrdh[i] = 0.0

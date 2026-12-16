@@ -2154,7 +2154,7 @@ class Calc_NetLongwaveRadiation_V1(modeltools.Method):
             flu.netlongwaveradiation[k] = (
                 5.674768518518519e-08
                 * modelutils.power4(fac.airtemperature[k] + 273.16)
-                * (0.34 - 0.14 * (fac.actualvapourpressure[k] / 10.0) ** 0.5)
+                * (0.34 - 0.14 * modelutils.root2(fac.actualvapourpressure[k] / 10.0))
                 * (1.35 * min(globalradiation / clearskysolarradiation, 1.0) - 0.35)
             )
 

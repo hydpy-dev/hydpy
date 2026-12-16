@@ -5632,9 +5632,8 @@ class Calc_QIB2_V1(modeltools.Method):
             ):
                 flu.qib2[k] = 0.0
             else:
-                flu.qib2[k] = (con.dmax[k] - con.dmin[k]) * (
-                    (sta.bowa[k] - con.fk[k]) / (con.wmax[k] - con.fk[k])
-                ) ** 1.5
+                r: float = (sta.bowa[k] - con.fk[k]) / (con.wmax[k] - con.fk[k])
+                flu.qib2[k] = (con.dmax[k] - con.dmin[k]) * r * modelutils.root2(r)
 
 
 class Calc_QDB_V1(modeltools.Method):

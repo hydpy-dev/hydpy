@@ -425,9 +425,9 @@ class Return_DryDepth_V1(modeltools.Method):
                 * con.saturatedconductivity[s]
                 / (con.saturationmoisture[s] - sta.moisture[0, s])
             )
-            root: float = (
+            root: float = modelutils.root2(
                 modelutils.power2(tau) + 4.0 * tau * der.effectivecapillarysuction[s]
-            ) ** 0.5
+            )
             return 0.5 * (tau + root)
         return modelutils.inf
 

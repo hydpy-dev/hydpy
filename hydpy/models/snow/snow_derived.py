@@ -25,7 +25,8 @@ class GThresh(snow_parameters.Parameter1DLayers):
     )
 
     def update(self) -> None:
-        """Update |GThresh| based on :math:`GThresh = MeanAnSolidPrecip / CN4` [-].
+        r"""Update |GThresh| based on
+        :math:`GThresh = MeanAnSolidPrecip \cdot CN4`.
 
         >>> from hydpy.models.snow import *
         >>> parameterstep()

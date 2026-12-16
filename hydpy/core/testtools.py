@@ -14,6 +14,7 @@ import io
 import itertools
 import os
 import pathlib
+import re
 import shutil
 import sys
 import textwrap
@@ -1999,7 +2000,9 @@ and PotentialInterceptionEvaporation
     varnames_candidates: set[str] = set(method.__call__.__code__.co_names)
     names_builtin = set(dir(builtins))
     for varname in tuple(varnames_candidates):
-        if (varname in names_builtin) or (f"modelutils.{varname}" in source):
+        if (varname in names_builtin) or re.search(
+            rf"\bmodelutils\.{varname}\b", source
+        ):
             varnames_candidates.remove(varname)
     for varname, prefix in itertools.product(varnames_candidates, prefixes):
         if f"{prefix}.{varname}" in source:

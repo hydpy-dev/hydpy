@@ -1371,8 +1371,9 @@ class Calc_DVEq_V1(modeltools.Method):
         DV\!Eq = \begin{cases}
           0 &|\ DG \leq PsiAE
           \\
-          ThetaS \cdot \left( DG - \frac{DG^{1-1/b}}{(1-1/b) \cdot PsiAE^{-1/B}} -
-          \frac{PsiAE}{1-B} \right) &|\ PsiAE < DG
+          ThetaS \cdot \left( DG
+          - \frac{DG \cdot (DG / PsiAE)^{-1/B}}{1-1/B}
+          - \frac{PsiAE}{1-B} \right) &|\ PsiAE < DG
         \end{cases}
 
     Examples:
@@ -1421,9 +1422,9 @@ class Calc_DVEq_V1(modeltools.Method):
             else:
                 aid.dveq = con.thetas * (
                     sta.dg
-                    - sta.dg ** (1.0 - 1.0 / con.b)
+                    - sta.dg
+                    * (sta.dg / con.psiae) ** (-1.0 / con.b)
                     / (1.0 - 1.0 / con.b)
-                    / con.psiae ** (-1.0 / con.b)
                     - con.psiae / (1.0 - con.b)
                 )
         else:
@@ -1602,11 +1603,12 @@ class Calc_DVEq_V3(modeltools.Method):
 
     Basic equation (discontinuous):
       .. math::
-        DHEq = ThetaR \cdot DG + \begin{cases}
+        DV\!Eq = ThetaR \cdot DG + \begin{cases}
           0 &|\ DG \leq PsiAE
           \\
-          ThetaS \cdot \left( DG - \frac{DG^{1-1/b}}{(1-1/b) \cdot PsiAE^{-1/B}} -
-          \frac{PsiAE}{1-B} \right) &|\ PsiAE < DG
+          (ThetaS - ThetaR) \cdot \left( DG
+          - \frac{DG \cdot (DG / PsiAE)^{-1/B}}{1-1/B}
+          - \frac{PsiAE}{1-B} \right) &|\ PsiAE < DG
         \end{cases}
 
     Method |Calc_DVEq_V3| extends the original `WALRUS`_ relationship between the
@@ -1671,9 +1673,9 @@ class Calc_DVEq_V3(modeltools.Method):
             else:
                 aid.dveq = (con.thetas - con.thetar) * (
                     sta.dg
-                    - sta.dg ** (1.0 - 1.0 / con.b)
+                    - sta.dg
+                    * (sta.dg / con.psiae) ** (-1.0 / con.b)
                     / (1.0 - 1.0 / con.b)
-                    / con.psiae ** (-1.0 / con.b)
                     - con.psiae / (1.0 - con.b)
                 ) + con.thetar * sta.dg
         else:

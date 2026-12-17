@@ -3,6 +3,7 @@ in the online documentation generated with Sphinx."""
 
 from __future__ import annotations
 import abc
+import ast
 import builtins
 import collections
 import copy
@@ -1429,54 +1430,156 @@ def prepare_mainsubstituter() -> Substituter:
 
 
 def _number_of_line(member_tuple: tuple[str, object]) -> int:
-    """Try to return the number of the first line of the definition of a member of a
-    module."""
-
-    def _query_index_first_line(member_: object) -> int:
-        result = member_.__code__.co_firstlineno  # type: ignore[attr-defined]
-        assert isinstance(result, int)
-        return result
-
+    """Return the number of the first line of the definition of a member of a module."""
     member = member_tuple[1]
     try:
-        return _query_index_first_line(member)
+        result = member.__code__.co_firstlineno  # type: ignore[attr-defined]
+        assert isinstance(result, int)
+        return result
     except AttributeError:
-        pass
-    try:
         return inspect.findsource(member)[1]  # type: ignore[arg-type]
-    except BaseException:
-        pass
-    if (submembers := getattr(member, "__dict__", None)) is not None:
-        for value in submembers.values():
-            try:
-                return _query_index_first_line(value)
-            except AttributeError:
-                pass
-    return 0
+
+
+def get_assignments(module: types.ModuleType) -> dict[str, tuple[int, str | None]]:
+    """Return the line numbers and source-level docstrings of all names defined by
+    module-level assignments and type alias statements.
+
+    Type aliases, type variables, and other objects created by assignments cannot carry
+    their own docstrings at runtime.  Instead, we document them with string literals
+    directly following their definitions, which only the source code reveals:
+
+    >>> from hydpy.core.autodoctools import get_assignments
+    >>> from hydpy.core import typingtools
+    >>> line, doc = get_assignments(typingtools)["TypeNDIM"]
+    >>> doc
+    'Type of the `NDIM` attribute of variables (their dimensionality).'
+
+    Function |get_assignments| returns an empty dictionary for modules without
+    available source code:
+
+    >>> from types import ModuleType
+    >>> get_assignments(ModuleType("test"))
+    {}
+    """
+    try:
+        source = inspect.getsource(module)
+    except (OSError, TypeError):
+        return {}
+    name2info: dict[str, tuple[int, str | None]] = {}
+    statements = ast.parse(source).body
+    for statement, next_ in itertools.zip_longest(statements, statements[1:]):
+        targets: list[ast.expr] | None = None
+        match statement:
+            case ast.TypeAlias():
+                targets = [statement.name]
+            case ast.Assign():
+                targets = statement.targets
+            case ast.AnnAssign():
+                targets = [statement.target]
+        if targets is not None:
+            doc = None
+            if (
+                isinstance(next_, ast.Expr)
+                and isinstance(expr := next_.value, ast.Constant)
+                and isinstance(value := expr.value, str)
+            ):
+                doc = value
+            for target in targets:
+                if isinstance(target, ast.Name):
+                    name2info[target.id] = (statement.lineno, doc)
+    return name2info
+
+
+_type2label: dict[type, str] = {
+    typing.TypeAliasType: "Type alias",
+    typing.TypeVar: "Type variable",
+    typing.ParamSpec: "Parameter specification variable",
+}
 
 
 def autodoc_module(module: types.ModuleType) -> None:
-    """Add a short summary of all implemented members to a module's docstring."""
+    """Add a short summary of all implemented members to a module's docstring.
+
+    The summary lists all public functions, classes, and other objects (like type
+    aliases) defined in the given module in the order of their definitions, each one
+    with the first paragraph of its docstring.  For objects defined by assignments or
+    type alias statements, |autodoc_module| takes the docstring from the source code
+    and, for type aliases and type variables, adds a respective label.  Without a
+    source-level docstring, it falls back to the object's runtime docstring, which, for
+    type aliases, is just "Type alias.":
+
+    >>> import importlib.util, sys
+    >>> from hydpy import TestIO
+    >>> from hydpy.core.autodoctools import autodoc_module
+    >>> source = '''"Example module."
+    ... from typing import TypeVar
+    ... class Class:
+    ...     "Class with a docstring."
+    ... type Alias = int | None
+    ... "Integer or nothing."
+    ... T = TypeVar("T")
+    ... "Arbitrary type."
+    ... type Undocumented = str
+    ... def function():
+    ...     "Function with a docstring."
+    ... instance = Class()
+    ... "Instance with a docstring."
+    ... '''
+    >>> dont_write_bytecode = sys.dont_write_bytecode
+    >>> sys.dont_write_bytecode = True
+    >>> with TestIO(clear_own=True):
+    ...     with open("example_module.py", "w") as file_:
+    ...         _ = file_.write(source)
+    ...     spec = importlib.util.spec_from_file_location(
+    ...         "example_module", "example_module.py"
+    ...     )
+    ...     module = importlib.util.module_from_spec(spec)
+    ...     sys.modules["example_module"] = module
+    ...     spec.loader.exec_module(module)
+    ...     autodoc_module(module)
+    >>> del sys.modules["example_module"]
+    >>> sys.dont_write_bytecode = dont_write_bytecode
+    >>> print(module.__doc__)  # doctest: +NORMALIZE_WHITESPACE
+    Example module.
+    <BLANKLINE>
+    Module :mod:`~example_module` implements the following members:
+    <BLANKLINE>
+          * :class:`~Class` Class with a docstring.
+          * :obj:`~Alias` Type alias: Integer or nothing.
+          * :obj:`~T` Type variable: Arbitrary type.
+          * :obj:`~Undocumented` Type alias.
+          * :func:`~function` Function with a docstring.
+          * :obj:`~instance` Instance with a docstring.
+    <BLANKLINE>
+    ________________________________________________________________________________
+    """
     doc = getattr(module, "__doc__")
+    name2info = get_assignments(module)
     members = []
     for name, member in inspect.getmembers(module):
         if (not name.startswith("_")) and (inspect.getmodule(member) is module):
-            members.append((name, member))
-    members = sorted(members, key=_number_of_line)
-    if members:
-        lines = [
-            f"\n\nModule :mod:`~{module.__name__}` implements the following members:\n"
-        ]
-        for name, member in members:
             if inspect.isfunction(member):
                 type_ = "func"
             elif inspect.isclass(member):
                 type_ = "class"
             else:
                 type_ = "obj"
-            lines.append(
-                f"      * :{type_}:`~{name}` {objecttools.description(member)}"
-            )
+            info = name2info.get(name) if type_ == "obj" else None
+            line = _number_of_line((name, member)) if info is None else info[0]
+            if (info is None) or (info[1] is None):
+                descr = objecttools.description(member)
+            else:
+                descr = " ".join(info[1].split("\n\n")[0].split())
+                for cls, label in _type2label.items():
+                    if isinstance(member, cls):
+                        descr = f"{label}: {descr}"
+            members.append((line, name, type_, descr))
+    if members:
+        lines = [
+            f"\n\nModule :mod:`~{module.__name__}` implements the following members:\n"
+        ]
+        for _, name, type_, descr in sorted(members, key=lambda m: m[0]):
+            lines.append(f"      * :{type_}:`~{name}` {descr}")
         doc = doc + "\n\n" + "\n".join(lines) + "\n\n" + 80 * "_"
         module.__doc__ = doc
 

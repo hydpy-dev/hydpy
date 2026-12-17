@@ -107,7 +107,6 @@ else:
     from hydpy.cythons.autogen import pointerutils
 
 TypeDevice = TypeVar("TypeDevice", bound="Device")
-TypeDevices = TypeVar("TypeDevices", bound="Devices[Any]")
 
 type NodeOrElement = Node | Element
 """A |Node| or an |Element| object."""
@@ -935,7 +934,7 @@ allowed.
             if keyword not in self._shadowed_keywords
         }
 
-    def search_keywords(self: TypeDevices, *keywords: str) -> TypeDevices:
+    def search_keywords(self, *keywords: str) -> Self:
         """Search for all devices handling at least one of the given keywords and
         return them.
 
@@ -961,7 +960,7 @@ allowed.
             *(device for device in self if keywords_.intersection(device.keywords))
         )
 
-    def copy(self: TypeDevices) -> TypeDevices:
+    def copy(self) -> Self:
         """Return a shallow copy of the actual |Nodes| or |Elements| object.
 
         Method |Devices.copy| returns a semi-flat copy of |Nodes| or |Elements| objects
@@ -1004,10 +1003,10 @@ conflict with using their names as identifiers.
         new._name2device = copy.copy(self._name2device)
         new._shadowed_keywords.clear()
         for device in self:
-            _id2devices[device][id(new)] = new
+            _id2devices[device][id(new)] = cast(Devices[Device], new)
         return new
 
-    def intersection(self: TypeDevices, *other: TypeDevices) -> TypeDevices:
+    def intersection(self, *other: Self) -> Self:
         """Return the intersection with the given |Devices| object.
 
         >>> from hydpy import Node, Nodes
@@ -1032,21 +1031,21 @@ conflict with using their names as identifiers.
             f"which is in conflict with using their names as identifiers."
         )
 
-    def __select_devices_by_keyword(self: TypeDevices, name: str) -> TypeDevices:
+    def __select_devices_by_keyword(self, name: str) -> Self:
         # pylint: disable=protected-access
         devices = type(self)(*(device for device in self if name in device.keywords))
         devices._shadowed_keywords = self._shadowed_keywords.copy()
         devices._shadowed_keywords.add(name)
         return devices
 
-    def __getattr__(self: TypeDevices, name: str) -> TypeDevice | TypeDevices:
+    def __getattr__(self, name: str) -> TypeDevice | Self:
         if name in self._name2device:
-            return cast(TypeDevice, self._name2device[name])  # ToDo
+            return self._name2device[name]
         _devices = self.__select_devices_by_keyword(name)
         if len(_devices) > 1:
             return _devices
         if len(_devices) == 1:
-            return cast(TypeDevice, _devices.devices[0])  # ToDo
+            return _devices.devices[0]
         raise AttributeError(
             f"The selected {type(self).__name__} object has neither a `{name}` "
             f"attribute nor does it handle a {self.get_contentclass().__name__} "
@@ -1123,25 +1122,19 @@ conflict with using their names as identifiers.
     def __len__(self) -> int:
         return len(self._name2device)
 
-    def __add__(
-        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
-    ) -> TypeDevices:
+    def __add__(self, other: TypeDevice | str | Iterable[TypeDevice | str]) -> Self:
         new = copy.copy(self)
         new._mutable = True
         for device in type(self)(other):
             new.add_device(device)
         return new
 
-    def __iadd__(
-        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
-    ) -> TypeDevices:
+    def __iadd__(self, other: TypeDevice | str | Iterable[TypeDevice | str]) -> Self:
         for device in type(self)(other):
             self.add_device(device)
         return self
 
-    def __sub__(
-        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
-    ) -> TypeDevices:
+    def __sub__(self, other: TypeDevice | str | Iterable[TypeDevice | str]) -> Self:
         new = copy.copy(self)
         new._mutable = True
         for device in type(self)(other):
@@ -1151,9 +1144,7 @@ conflict with using their names as identifiers.
                 pass
         return new
 
-    def __isub__(
-        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
-    ) -> TypeDevices:
+    def __isub__(self, other: TypeDevice | str | Iterable[TypeDevice | str]) -> Self:
         for device in type(self)(other):
             try:
                 self.remove_device(device)
@@ -1166,10 +1157,10 @@ conflict with using their names as identifiers.
             return func(set(self), set(other))
         return NotImplemented  # type: ignore[no-any-return]
 
-    def __lt__(self: TypeDevices, other: TypeDevices) -> bool:
+    def __lt__(self, other: Self) -> bool:
         return self.__compare(other, operator.lt)
 
-    def __le__(self: TypeDevices, other: TypeDevices) -> bool:
+    def __le__(self, other: Self) -> bool:
         return self.__compare(other, operator.le)
 
     def __eq__(self, other: object) -> bool:
@@ -1178,10 +1169,10 @@ conflict with using their names as identifiers.
     def __ne__(self, other: object) -> bool:
         return self.__compare(other, operator.ne)
 
-    def __ge__(self: TypeDevices, other: TypeDevices) -> bool:
+    def __ge__(self, other: Self) -> bool:
         return self.__compare(other, operator.ge)
 
-    def __gt__(self: TypeDevices, other: TypeDevices) -> bool:
+    def __gt__(self, other: Self) -> bool:
         return self.__compare(other, operator.gt)
 
     def __repr__(self) -> str:

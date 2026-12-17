@@ -35,11 +35,6 @@ type PeriodConstrArg = datetime_.timedelta | str | Period
 """A |datetime.timedelta| object, a period string, or a |Period| object, as accepted
 when creating |Period| objects."""
 
-TypeDate = TypeVar("TypeDate", bound="Date")
-TypePeriod = TypeVar("TypePeriod", bound="Period")
-TypeTimegrid = TypeVar("TypeTimegrid", bound="Timegrid")
-TypeTOY = TypeVar("TypeTOY", bound="TOY")  # pylint: disable=invalid-name
-
 type TypeUnit = Literal["days", "d", "hours", "h", "minutes", "m", "seconds", "s"]
 """Names and abbreviations of the supported time units."""
 
@@ -194,7 +189,7 @@ following error occurred: hour must be in 0...
 
     datetime: datetime_.datetime
 
-    def __new__(cls: type[TypeDate], date: DateConstrArg) -> TypeDate:
+    def __new__(cls, date: DateConstrArg) -> Self:
         try:
             if isinstance(date, Date):
                 return cls.from_date(date)
@@ -213,7 +208,7 @@ following error occurred: hour must be in 0...
             )
 
     @classmethod
-    def from_date(cls: type[TypeDate], date: Date) -> TypeDate:
+    def from_date(cls, date: Date) -> Self:
         """Create a new |Date| object based on another |Date| object and return it.
 
         Initialisation from other |Date| objects preserves their |Date.style|
@@ -235,7 +230,7 @@ following error occurred: hour must be in 0...
         return self
 
     @classmethod
-    def from_datetime(cls: type[TypeDate], date: datetime_.datetime) -> TypeDate:
+    def from_datetime(cls, date: datetime_.datetime) -> Self:
         """Create a new |Date| object based on a |datetime.datetime| object and return
         it.
 
@@ -284,7 +279,7 @@ given `datetime` object it is `2` instead.
         return self
 
     @classmethod
-    def from_string(cls: type[TypeDate], date: str) -> TypeDate:
+    def from_string(cls, date: str) -> Self:
         """Create a new |Date| object based on a |datetime.datetime| object and return
         it.
 
@@ -451,7 +446,7 @@ base 10: '0X'
         return new_date
 
     @classmethod
-    def from_array(cls: type[TypeDate], array: NDArrayFloat) -> TypeDate:
+    def from_array(cls, array: NDArrayFloat) -> Self:
         """Return a |Date| object based on date information (year, month, day, hour,
         minute, second) stored as the first entries of the successive rows of a
         |numpy.ndarray|.
@@ -497,7 +492,7 @@ base 10: '0X'
         )
 
     @classmethod
-    def from_cfunits(cls: type[TypeDate], units: str) -> TypeDate:
+    def from_cfunits(cls, units: str) -> Self:
         """Return a |Date| object representing the reference date of the given `units`
         string agreeing with the NetCDF-CF conventions.
 
@@ -954,12 +949,12 @@ decimal fraction of a second than "0" allowed.
         date.minute = 0
         return date
 
-    def __add__(self: TypeDate, other: PeriodConstrArg) -> TypeDate:
+    def __add__(self, other: PeriodConstrArg) -> Self:
         new = self.from_datetime(self.datetime + Period(other).timedelta)
         new.style = self.style
         return new
 
-    def __iadd__(self: TypeDate, other: PeriodConstrArg) -> TypeDate:
+    def __iadd__(self, other: PeriodConstrArg) -> Self:
         self.datetime += Period(other).timedelta
         return self
 
@@ -968,17 +963,16 @@ decimal fraction of a second than "0" allowed.
         """Determine the period between two dates."""
 
     @overload
-    def __sub__(self: TypeDate, other: Period | datetime_.timedelta) -> TypeDate:
+    def __sub__(self, other: Period | datetime_.timedelta) -> Self:
         """Subtract a period from the actual date."""
 
     @overload
-    def __sub__(self: TypeDate, other: str) -> TypeDate | Period:
+    def __sub__(self, other: str) -> Self | Period:
         """Result depends on the string."""
 
     def __sub__(
-        self: TypeDate,
-        other: Date | datetime_.datetime | datetime_.timedelta | Period | str,
-    ) -> TypeDate | Period:
+        self, other: Date | datetime_.datetime | datetime_.timedelta | Period | str
+    ) -> Self | Period:
         if isinstance(other, (Date, datetime_.datetime, str)):
             try:
                 return Period(self.datetime - type(self)(other).datetime)
@@ -999,9 +993,7 @@ decimal fraction of a second than "0" allowed.
     def __rsub__(self, other: DateConstrArg) -> Period:
         return Period(type(self)(other).datetime - self.datetime)
 
-    def __isub__(  # type: ignore[misc]
-        self: TypeDate, other: PeriodConstrArg
-    ) -> TypeDate:
+    def __isub__(self, other: PeriodConstrArg) -> Self:  # type: ignore[misc]
         # without more flexible ways to relate types to string patterns, there is
         # nothing we can do about it (except providing a less flexible interface, of
         # course)
@@ -1032,7 +1024,7 @@ decimal fraction of a second than "0" allowed.
     def __ge__(self, other: DateConstrArg) -> bool:
         return self.datetime >= type(self)(other).datetime
 
-    def __deepcopy__(self: TypeDate, dict_: dict[str, Any]) -> TypeDate:
+    def __deepcopy__(self, dict_: dict[str, Any]) -> Self:
         new = type(self).from_date(self)
         new.datetime = copy.deepcopy(self.datetime)
         return new
@@ -1268,9 +1260,7 @@ following error occurred: The supplied argument must be either an instance of \
     (False, False, True)
     """
 
-    def __new__(
-        cls: type[TypePeriod], period: PeriodConstrArg | None = None
-    ) -> TypePeriod:
+    def __new__(cls, period: PeriodConstrArg | None = None) -> Self:
         try:
             if isinstance(period, Period):
                 return cls.from_period(period)
@@ -1292,7 +1282,7 @@ following error occurred: The supplied argument must be either an instance of \
             )
 
     @classmethod
-    def from_period(cls: type[TypePeriod], period: Period) -> TypePeriod:
+    def from_period(cls, period: Period) -> Self:
         """Create a new |Period| object based on another |Period| object and return it.
 
         >>> from hydpy import Period
@@ -1311,9 +1301,7 @@ following error occurred: The supplied argument must be either an instance of \
         return self
 
     @classmethod
-    def from_timedelta(
-        cls: type[TypePeriod], period: datetime_.timedelta
-    ) -> TypePeriod:
+    def from_timedelta(cls, period: datetime_.timedelta) -> Self:
         """Create a new |Period| object based on a |datetime.timedelta| object and
         return it.
 
@@ -1346,7 +1334,7 @@ the given `timedelta` object it is `1` instead.
         return period
 
     @classmethod
-    def from_string(cls: type[TypePeriod], period: str) -> TypePeriod:
+    def from_string(cls, period: str) -> Self:
         """Create a new |Period| object based on a |str| object and return it.
 
         The string must consist of a leading integer number followed by one of the
@@ -1418,7 +1406,7 @@ character is `D`.
         )
 
     @classmethod
-    def from_seconds(cls: type[TypePeriod], seconds: int) -> TypePeriod:
+    def from_seconds(cls, seconds: int) -> Self:
         """Create a new |Period| object based on the given integer number of seconds
         and return it.
 
@@ -1429,7 +1417,7 @@ character is `D`.
         return cls.from_timedelta(datetime_.timedelta(0, int(seconds)))
 
     @classmethod
-    def from_cfunits(cls: type[TypePeriod], units: TypeUnit) -> TypePeriod:
+    def from_cfunits(cls, units: TypeUnit) -> Self:
         """Create a |Period| object representing the time unit of the given `units`
         string agreeing with the NetCDF-CF conventions and return it.
 
@@ -1595,21 +1583,20 @@ moment.
         return bool(getattr(self, "timedelta", None))
 
     @overload
-    def __add__(self: TypePeriod, other: Date | datetime_.datetime) -> Date:
+    def __add__(self, other: Date | datetime_.datetime) -> Date:
         """Add the |Period| object to a |Date| object."""
 
     @overload
-    def __add__(self: TypePeriod, other: Period | datetime_.timedelta) -> TypePeriod:
+    def __add__(self, other: Period | datetime_.timedelta) -> Self:
         """Add the |Period| object to another |Period| object."""
 
     @overload
-    def __add__(self: TypePeriod, other: str) -> Date | TypePeriod:
+    def __add__(self, other: str) -> Date | Self:
         """Result depends on the actual string."""
 
     def __add__(
-        self: TypePeriod,
-        other: Date | datetime_.datetime | Period | datetime_.timedelta | str,
-    ) -> Date | TypePeriod:
+        self, other: Date | datetime_.datetime | Period | datetime_.timedelta | str
+    ) -> Date | Self:
         if isinstance(other, (Date, datetime_.datetime, str)):
             try:
                 other = Date(other)
@@ -1634,38 +1621,33 @@ moment.
         """Add the |Period| object to a |Date| object."""
 
     @overload
-    def __radd__(self: TypePeriod, other: Period | datetime_.timedelta) -> TypePeriod:
+    def __radd__(self, other: Period | datetime_.timedelta) -> Self:
         """Add the |Period| object to another |Period| object."""
 
     @overload
-    def __radd__(self: TypePeriod, other: str) -> Date | TypePeriod:
+    def __radd__(self, other: str) -> Date | Self:
         """Result depends on the string."""
 
     def __radd__(
-        self: TypePeriod,
-        other: Date | datetime_.datetime | Period | datetime_.timedelta | str,
-    ) -> Date | TypePeriod:
+        self, other: Date | datetime_.datetime | Period | datetime_.timedelta | str
+    ) -> Date | Self:
         # without more flexible ways to relate types to string patterns, there is
         # nothing we can do about it (except providing a less flexible interface, of
         # course)
         return self.__add__(other)
 
-    def __iadd__(  # type: ignore[misc]
-        self: TypePeriod, other: PeriodConstrArg
-    ) -> TypePeriod:
+    def __iadd__(self, other: PeriodConstrArg) -> Self:  # type: ignore[misc]
         # without more flexible ways to relate types to string patterns, there is
         # nothing we can do about it (except providing a less flexible interface, of
         # course)
         self.timedelta += type(self)(other).timedelta
         return self
 
-    def __sub__(self: TypePeriod, other: PeriodConstrArg) -> TypePeriod:
+    def __sub__(self, other: PeriodConstrArg) -> Self:
         return type(self).from_timedelta(self.timedelta - type(self)(other).timedelta)
 
     @overload
-    def __rsub__(  # type: ignore[misc]
-        self: TypePeriod, other: Date | datetime_.datetime
-    ) -> TypePeriod:
+    def __rsub__(self, other: Date | datetime_.datetime) -> Self:  # type: ignore[misc]
         # without more flexible ways to relate types to string patterns, there is
         # nothing we can do about it (except providing a less flexible interface, of
         # course)
@@ -1681,13 +1663,12 @@ moment.
         """Subtract the |Period| object from another |Period| object."""
 
     @overload
-    def __rsub__(self: TypePeriod, other: str) -> Date | TypePeriod:
+    def __rsub__(self, other: str) -> Date | Self:
         """Result depends on string."""
 
     def __rsub__(
-        self: TypePeriod,
-        other: Date | datetime_.datetime | Period | datetime_.timedelta | str,
-    ) -> Date | TypePeriod:
+        self, other: Date | datetime_.datetime | Period | datetime_.timedelta | str
+    ) -> Date | Self:
         if isinstance(other, (Date, datetime_.datetime, str)):
             try:
                 other = Date(other)
@@ -1707,17 +1688,17 @@ moment.
             f"`{type(other).__name__}`."
         )
 
-    def __isub__(self: TypePeriod, other: PeriodConstrArg) -> TypePeriod:
+    def __isub__(self, other: PeriodConstrArg) -> Self:
         self.timedelta -= type(self)(other).timedelta
         return self
 
-    def __mul__(self: TypePeriod, other: ScalarInputFloat) -> TypePeriod:
+    def __mul__(self, other: ScalarInputFloat) -> Self:
         return type(self).from_timedelta(self.timedelta * _to_pythonscalar(other))
 
-    def __rmul__(self: TypePeriod, other: ScalarInputFloat) -> TypePeriod:
+    def __rmul__(self, other: ScalarInputFloat) -> Self:
         return self.__mul__(other)
 
-    def __imul__(self: TypePeriod, other: ScalarInputFloat) -> TypePeriod:
+    def __imul__(self, other: ScalarInputFloat) -> Self:
         self.timedelta *= _to_pythonscalar(other)
         return self
 
@@ -1726,12 +1707,10 @@ moment.
         """Divide the |Period| object through another |Period| object."""
 
     @overload
-    def __truediv__(self: TypePeriod, other: ScalarInputFloat) -> TypePeriod:
+    def __truediv__(self, other: ScalarInputFloat) -> Self:
         """Divide the |Period| object through a number object."""
 
-    def __truediv__(
-        self: TypePeriod, other: PeriodConstrArg | ScalarInputFloat
-    ) -> TypePeriod | float:
+    def __truediv__(self, other: PeriodConstrArg | ScalarInputFloat) -> Self | float:
         if isinstance(other, _SCALARTYPES):
             return type(self).from_timedelta(self.timedelta / _to_pythonscalar(other))
         return self.seconds / type(self)(other).seconds
@@ -1739,9 +1718,7 @@ moment.
     def __rtruediv__(self, other: PeriodConstrArg) -> float:
         return type(self)(other).seconds / self.seconds
 
-    def __itruediv__(  # type: ignore[misc]
-        self: TypePeriod, other: ScalarInputFloat
-    ) -> TypePeriod:
+    def __itruediv__(self, other: ScalarInputFloat) -> Self:  # type: ignore[misc]
         # without more flexible ways to relate types to string patterns, there is
         # nothing we can do about it (except providing a less flexible interface, of
         # course)
@@ -1754,19 +1731,19 @@ moment.
     def __rfloordiv__(self, other: PeriodConstrArg) -> int:
         return type(self)(other).timedelta // self.timedelta
 
-    def __mod__(self: TypePeriod, other: PeriodConstrArg) -> TypePeriod:
+    def __mod__(self, other: PeriodConstrArg) -> Self:
         return type(self).from_timedelta(self.timedelta % type(self)(other).timedelta)
 
-    def __rmod__(self: TypePeriod, other: Period | datetime_.timedelta) -> TypePeriod:
+    def __rmod__(self, other: Period | datetime_.timedelta) -> Self:
         return type(self).from_timedelta(type(self)(other).timedelta % self.timedelta)
 
-    def __pos__(self: TypePeriod) -> TypePeriod:
+    def __pos__(self) -> Self:
         return type(self).from_timedelta(self.timedelta)
 
-    def __neg__(self: TypePeriod) -> TypePeriod:
+    def __neg__(self) -> Self:
         return type(self).from_timedelta(-self.timedelta)
 
-    def __abs__(self: TypePeriod) -> TypePeriod:
+    def __abs__(self) -> Self:
         return type(self).from_timedelta(abs(self.timedelta))
 
     def __lt__(self, other: PeriodConstrArg) -> bool:
@@ -2095,7 +2072,7 @@ indexed timegrid `Timegrid("2000-01-01 00:00:00", "2001-01-01 00:00:00", "1d")`.
     )
 
     @classmethod
-    def from_array(cls: type[TypeTimegrid], array: NDArrayFloat) -> TypeTimegrid:
+    def from_array(cls, array: NDArrayFloat) -> Self:
         """Create a |Timegrid| object based on information stored in the first 13 rows
         of a |numpy.ndarray| object and return it.
 
@@ -2162,11 +2139,11 @@ required, but the given array consists of 12 entries only.
 
     @classmethod
     def from_timepoints(
-        cls: type[TypeTimegrid],
+        cls,
         timepoints: Sequence[float],
         refdate: DateConstrArg,
         unit: TypeUnit = "hours",
-    ) -> TypeTimegrid:
+    ) -> Self:
         """Return a |Timegrid| object representing the given starting `timepoints`
         related to the given `refdate`.
 

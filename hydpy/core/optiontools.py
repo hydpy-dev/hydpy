@@ -29,9 +29,6 @@ TypeOption = TypeVar(
     SimulationModeType,
 )
 TypeOptionContextBase = TypeVar("TypeOptionContextBase", bound="OptionContextBase[Any]")
-TypeOptionPropertyBase = TypeVar(
-    "TypeOptionPropertyBase", bound="OptionPropertyBase[Any, Any]"
-)
 
 
 class OptionContextBase(Generic[TypeOption]):
@@ -54,9 +51,7 @@ class OptionContextBase(Generic[TypeOption]):
         else:
             self._set_value = (set_value,)
 
-    def __call__(
-        self: TypeOptionContextBase, new_value: TypeOption | None = None
-    ) -> TypeOptionContextBase:
+    def __call__(self, new_value: TypeOption | None = None) -> Self:
         self._new_value = new_value
         return self
 
@@ -105,11 +100,7 @@ class _OptionContextEllipsis(int, OptionContextBase[int]):
     ) -> _OptionContextEllipsis:
         return super().__new__(cls, value)
 
-    def __call__(
-        self: TypeOptionContextBase,
-        new_value: int | None = None,
-        optional: bool = False,
-    ) -> TypeOptionContextBase:
+    def __call__(self, new_value: int | None = None, optional: bool = False) -> Self:
         if optional and (self._old_value != -999):
             self._new_value = self._old_value
         else:
@@ -138,10 +129,8 @@ class OptionContextPeriod(timetools.Period, OptionContextBase[timetools.Period])
     ) -> OptionContextPeriod:
         return super().__new__(cls, value)
 
-    def __call__(
-        self: TypeOptionContextBase, new_value: timetools.PeriodConstrArg | None = None
-    ) -> TypeOptionContextBase:
-        self._new_value = new_value
+    def __call__(self, new_value: timetools.PeriodConstrArg | None = None) -> Self:
+        self._new_value = None if new_value is None else timetools.Period(new_value)
         return self
 
 

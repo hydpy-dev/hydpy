@@ -18,7 +18,9 @@ from hydpy.core import modeltools
 from hydpy.core import objecttools
 from hydpy.core.typingtools import *
 
-ModelTypesArg: TypeAlias = Union[modeltools.Model, types.ModuleType, str]
+type ModelTypesArg = modeltools.Model | types.ModuleType | str
+"""A model object, a model module, or a model name, as accepted for selecting devices 
+by their model types."""
 
 
 def _get_substringphrase(substrings: tuple[str, ...]) -> str:
@@ -506,7 +508,7 @@ created by its property `Selections.complete`.
         return len(self.__selections)
 
     @staticmethod
-    def __getiterable(value: Mayberable1[Selection]) -> list[Selection]:
+    def __getiterable(value: Selection | Iterable[Selection]) -> list[Selection]:
         """Try to convert the given argument to a |list| of  |Selection| objects and
         return it."""
         try:
@@ -519,16 +521,16 @@ created by its property `Selections.complete`.
                 f"is `{type(value).__name__}`."
             ) from None
 
-    def __add__(self, other: Mayberable1[Selection]) -> Selections:
+    def __add__(self, other: Selection | Iterable[Selection]) -> Selections:
         new = copy.copy(self)
         new.add_selections(*self.__getiterable(other))
         return new
 
-    def __iadd__(self, other: Mayberable1[Selection]) -> Selections:
+    def __iadd__(self, other: Selection | Iterable[Selection]) -> Selections:
         self.add_selections(*self.__getiterable(other))
         return self
 
-    def __sub__(self, other: Mayberable1[Selection]) -> Selections:
+    def __sub__(self, other: Selection | Iterable[Selection]) -> Selections:
         selections = self.__getiterable(other)
         new = copy.copy(self)
         for selection in selections:
@@ -538,7 +540,7 @@ created by its property `Selections.complete`.
                 pass
         return new
 
-    def __isub__(self, other: Mayberable1[Selection]) -> Selections:
+    def __isub__(self, other: Selection | Iterable[Selection]) -> Selections:
         selections = self.__getiterable(other)
         for selection in selections:
             try:

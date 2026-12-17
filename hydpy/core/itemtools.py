@@ -18,13 +18,22 @@ from hydpy.core import sequencetools
 from hydpy.core import variabletools
 from hydpy.core.typingtools import *
 
-Device2Target: TypeAlias = dict[
+type Device2Target = dict[
     devicetools.Node | devicetools.Element, variabletools.Variable
 ]
-Selection2Targets: TypeAlias = dict[str, tuple[variabletools.Variable, ...]]
-LevelType: TypeAlias = Literal["global", "selection", "device", "subunit"]
-GetLevelType: TypeAlias = Literal["separate", "device", "subunit"]
-_DeviceOrSubunitLevelType: TypeAlias = Literal["device", "subunit"]
+"""The target variable of each device."""
+
+type Selection2Targets = dict[str, tuple[variabletools.Variable, ...]]
+"""The target variables of each selection."""
+
+type LevelType = Literal["global", "selection", "device", "subunit"]
+"""Levels at which exchange items can modify target variables."""
+
+type GetLevelType = Literal["separate", "device", "subunit"]
+"""Levels at which exchange items can query target variables."""
+
+type _DeviceOrSubunitLevelType = Literal["device", "subunit"]
+"""Levels at which exchange items handle individual target variables."""
 
 
 def _check_variable(
@@ -460,7 +469,7 @@ which cannot serve as the target of an exchange item.
 
 def _make_subunit_name(
     device: devicetools.Device, target: variabletools.Variable
-) -> Mayberable1[str]:
+) -> str | Iterable[str]:
     """
     >>> from hydpy.core.itemtools import _make_subunit_name as make
     >>> device = type("D", (), {"name": "dev"})()

@@ -27,13 +27,21 @@ from hydpy.core.typingtools import *
 # `strptime` is supposed to prevent possible problems arising from this bug.
 time.strptime("1999", "%Y")
 
-DateConstrArg: TypeAlias = Union[datetime_.datetime, str, "Date"]
-PeriodConstrArg: TypeAlias = Union[datetime_.timedelta, str, "Period"]
+type DateConstrArg = datetime_.datetime | str | Date
+"""A |datetime.datetime| object, a date string, or a |Date| object, as accepted when
+creating |Date| objects."""
+
+type PeriodConstrArg = datetime_.timedelta | str | Period
+"""A |datetime.timedelta| object, a period string, or a |Period| object, as accepted
+when creating |Period| objects."""
+
 TypeDate = TypeVar("TypeDate", bound="Date")
 TypePeriod = TypeVar("TypePeriod", bound="Period")
 TypeTimegrid = TypeVar("TypeTimegrid", bound="Timegrid")
 TypeTOY = TypeVar("TypeTOY", bound="TOY")  # pylint: disable=invalid-name
-TypeUnit: TypeAlias = Literal["days", "d", "hours", "h", "minutes", "m", "seconds", "s"]
+
+type TypeUnit = Literal["days", "d", "hours", "h", "minutes", "m", "seconds", "s"]
+"""Names and abbreviations of the supported time units."""
 
 _NUMPYSCALARTYPES = (numpy.integer, numpy.floating, numpy.bool_)
 _SCALARTYPES = (int, float) + _NUMPYSCALARTYPES

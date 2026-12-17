@@ -40,7 +40,9 @@ TypeRule2 = TypeVar(
     "TypeRule2", bound=Union["Replace", "Add", "Multiply", "ReplaceIUH", "MultiplyIUH"]
 )
 TypeRule = TypeVar("TypeRule", "Replace", "Add", "Multiply")
-Target: TypeAlias = Optional[str]
+type Target = str | None
+"""Name of the attribute a |Rule| addresses instead of the parameter values, or |None|
+if it addresses the parameter values directly."""
 
 
 class TargetFunction(Protocol):
@@ -3300,7 +3302,9 @@ def make_rules(
     values: Sequence[float],
     lowers: Sequence[float],
     uppers: Sequence[float],
-    parametersteps: Sequence1[timetools.PeriodConstrArg | None] = None,
+    parametersteps: (
+        timetools.PeriodConstrArg | None | Sequence[timetools.PeriodConstrArg | None]
+    ) = None,
     model: types.ModuleType | str | None = None,
     selections: Literal[None] = None,
 ) -> list[TypeRule]: ...
@@ -3316,7 +3320,9 @@ def make_rules(
     keywords: Sequence[str | None] | None = None,
     lowers: Sequence[float],
     uppers: Sequence[float],
-    parametersteps: Sequence1[timetools.PeriodConstrArg | None] = None,
+    parametersteps: (
+        timetools.PeriodConstrArg | None | Sequence[timetools.PeriodConstrArg | None]
+    ) = None,
     model: types.ModuleType | str | None = None,
     selections: Iterable[selectiontools.Selection | str],
     product: bool = False,
@@ -3366,7 +3372,9 @@ def make_rules(
     keywords: Sequence[str | None] | None = None,
     lowers: Sequence[float] | None = None,
     uppers: Sequence[float] | None = None,
-    parametersteps: Sequence1[timetools.PeriodConstrArg | None] = None,
+    parametersteps: (
+        timetools.PeriodConstrArg | None | Sequence[timetools.PeriodConstrArg | None]
+    ) = None,
     model: types.ModuleType | str | None = None,
     selections: Iterable[selectiontools.Selection | str] | None = None,
     product: bool = False,

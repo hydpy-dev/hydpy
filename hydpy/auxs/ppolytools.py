@@ -29,7 +29,8 @@ else:
     from hydpy.cythons.autogen import ppolyutils
 
 
-MethodNames: TypeAlias = Literal["linear", "cubic", "akima", "pchip"]
+type MethodNames = Literal["linear", "cubic", "akima", "pchip"]
+"""Names of the supported interpolation methods."""
 
 
 class Poly(NamedTuple):
@@ -85,11 +86,13 @@ class _OriginalData(NamedTuple):
     method: MethodNames
 
 
-SplineClass: TypeAlias = type[
+type SplineClass = type[
     interpolate.CubicSpline
     | interpolate.Akima1DInterpolator
     | interpolate.PchipInterpolator
 ]
+"""Supported spline classes of `scipy.interpolate`."""
+
 _SPLINECLASSES = (
     interpolate.CubicSpline,
     interpolate.Akima1DInterpolator,

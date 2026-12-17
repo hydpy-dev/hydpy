@@ -35,14 +35,14 @@ else:
     from hydpy.cythons.autogen import sequenceutils
 
 
-# Suffixes of the flags available for all IO sequences:
-_FlagSuffixIO: TypeAlias = Literal["ramflag", "diskflag_reading", "diskflag_writing"]
+type _FlagSuffixIO = Literal["ramflag", "diskflag_reading", "diskflag_writing"]
+"""Suffixes of the fastaccess flags related to data storage."""
 
-# Suffixes of the flags available for 0-dimensional input or output sequences only:
-_FlagSuffixInOut: TypeAlias = Literal["inputflag", "outputflag"]
+type _FlagSuffixInOut = Literal["inputflag", "outputflag"]
+"""Suffixes of the fastaccess flags related to node connections."""
 
-# Suffixes of the lengths of the individual dimensions of multidimensional sequences.
-_LengthSuffix: TypeAlias = Literal["length_0", "length_1", "length_2"]
+type _LengthSuffix = Literal["length_0", "length_1", "length_2"]
+"""Suffixes of the fastaccess attributes storing array lengths."""
 
 _LENGTHSUFFIXES: Final[
     tuple[Literal["length_0"], Literal["length_1"], Literal["length_2"]]
@@ -77,7 +77,7 @@ TypeFastAccessIOSequence_co = TypeVar(
     "TypeFastAccessIOSequence_co", bound="FastAccessIOSequence", covariant=True
 )
 
-ModelSequencesSubypes: TypeAlias = Union[
+type ModelSequencesSubtypes = Union[
     "InputSequences[modeltools.Model]",
     "FactorSequences[modeltools.Model]",
     "FluxSequences[modeltools.Model]",
@@ -90,7 +90,9 @@ ModelSequencesSubypes: TypeAlias = Union[
     "ObserverSequences[modeltools.Model]",
     "SenderSequences[modeltools.Model]",
 ]
-ModelIOSequencesSubtypes: TypeAlias = Union[
+"""Types of all sequence subgroups of a model."""
+
+type ModelIOSequencesSubtypes = Union[
     "InputSequences[modeltools.Model]",
     "FactorSequences[modeltools.Model]",
     "FluxSequences[modeltools.Model]",
@@ -101,34 +103,30 @@ ModelIOSequencesSubtypes: TypeAlias = Union[
     "SenderSequences[modeltools.Model]",
     "ObserverSequences[modeltools.Model]",
 ]
-LinkSequencesSubtypes: TypeAlias = Union[
+"""Types of all sequence subgroups of a model that handle time series."""
+
+type LinkSequencesSubtypes = Union[
     "InletSequences[modeltools.Model]",
     "OutletSequences[modeltools.Model]",
     "ReceiverSequences[modeltools.Model]",
     "ObserverSequences[modeltools.Model]",
     "SenderSequences[modeltools.Model]",
 ]
+"""Types of all sequence subgroups of a model that connect it to nodes."""
 
-InOutSequence: TypeAlias = Union[
-    "InputSequence",
-    "InletSequence",
-    "ReceiverSequence",
-    "ObserverSequence",
-    "OutputSequence",
-    "OutletSequence",
-    "SenderSequence",
+type InOutSequenceTypes = type[
+    InputSequence
+    | InletSequence
+    | ReceiverSequence
+    | ObserverSequence
+    | OutputSequence
+    | OutletSequence
+    | SenderSequence
 ]
-InOutSequenceTypes: TypeAlias = Union[
-    type["InputSequence"],
-    type["InletSequence"],
-    type["ReceiverSequence"],
-    type["ObserverSequence"],
-    type["OutputSequence"],
-    type["OutletSequence"],
-    type["SenderSequence"],
-]
+"""Types of all sequences that can exchange data with nodes."""
 
-Aggregation: TypeAlias = Optional[Literal["unmodified", "mean"]]
+type Aggregation = Literal["unmodified", "mean"] | None
+"""Aggregation applied to the values of an |InfoArray| object, or |None| if unknown."""
 
 
 class FastAccessIOSequence(variabletools.FastAccess):
@@ -879,7 +877,7 @@ class Sequences(Generic[TM_co]):
             f"a subtype of class `SubSequences`."
         )
 
-    def __iter__(self) -> Iterator[ModelSequencesSubypes]:
+    def __iter__(self) -> Iterator[ModelSequencesSubtypes]:
         if self.inlets:
             yield self.inlets
         if self.observers:

@@ -11,7 +11,8 @@ from hydpy.core import objecttools
 from hydpy.core import selectiontools
 from hydpy.core.typingtools import *
 
-_Tree: TypeAlias = dict[str, "_Tree"]
+type _Tree = dict[str, _Tree]
+"""Nested dictionary representing the hierarchy of river basin numbers."""
 
 
 class RiverBasinNumber(str):

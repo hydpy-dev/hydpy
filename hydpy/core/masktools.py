@@ -18,11 +18,11 @@ if TYPE_CHECKING:
     from hydpy.core import parametertools
 
 
-MaskInput: TypeAlias = Union[
-    NDArrayBool, VectorInputBool, MatrixInputBool, TensorInputBool
-]
-"""Boolean values from which one can create a mask."""
-MaskKey: TypeAlias = Union[str, type["BaseMask"]]
+type MaskInput = NDArrayBool | VectorInputBool | MatrixInputBool | TensorInputBool
+"""Boolean array or (nested) sequence of booleans that defines the entries of a new
+|BaseMask| object."""
+
+type MaskKey = str | type[BaseMask]
 """Name or type of a mask, as accepted when indexing |Masks| objects."""
 
 

@@ -35,9 +35,9 @@ else:
     pyplot = exceptiontools.OptionalImport("pyplot", ["matplotlib.pyplot"], locals())
 
 
-SimplifyInterpAlgorithm: TypeAlias = (
-    "Callable[[InterpAlgorithm], InterpAlgorithm] | None"
-)
+type SimplifyInterpAlgorithm = Callable[[InterpAlgorithm], InterpAlgorithm] | None
+"""Optional function that simplifies an |InterpAlgorithm| object before creating its
+string representation."""
 
 
 class _Labeled:

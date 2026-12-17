@@ -45,7 +45,6 @@ from hydpy.core import parametertools
 from hydpy.core import pubtools
 from hydpy.core import sequencetools
 from hydpy.core import timetools
-from hydpy.core import typingtools
 from hydpy.core import variabletools
 from hydpy.core.typingtools import *
 from hydpy.auxs import ppolytools
@@ -543,8 +542,8 @@ class PlottingOptions:
 
     width: int
     height: int
-    axis1: typingtools.MayNonerable1[sequencetools.IOSequence]
-    axis2: typingtools.MayNonerable1[sequencetools.IOSequence]
+    axis1: sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+    axis2: sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
     activated: tuple[sequencetools.IOSequence, ...] | None
 
     def __init__(self) -> None:
@@ -612,8 +611,12 @@ class IntegrationTest(Test):
         self,
         filename: str | None = None,
         *,
-        axis1: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
-        axis2: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
+        axis1: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
+        axis2: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
         update_parameters: bool = True,
         get_conditions: Literal[None] = ...,
         use_conditions: ConditionsModel[modeltools.Model] | None = None,
@@ -625,8 +628,12 @@ class IntegrationTest(Test):
         self,
         filename: str | None = None,
         *,
-        axis1: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
-        axis2: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
+        axis1: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
+        axis2: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
         update_parameters: bool = True,
         get_conditions: timetools.DateConstrArg,
         use_conditions: ConditionsModel[modeltools.Model] | None,
@@ -637,8 +644,12 @@ class IntegrationTest(Test):
         self,
         filename: str | None = None,
         *,
-        axis1: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
-        axis2: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
+        axis1: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
+        axis2: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
         update_parameters: bool = True,
         get_conditions: timetools.DateConstrArg | None = None,
         use_conditions: ConditionsModel[modeltools.Model] | None = None,
@@ -828,8 +839,12 @@ standard library for for further information.
     def plot(
         self,
         filename: str,
-        axis1: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
-        axis2: typingtools.MayNonerable1[sequencetools.IOSequence] = None,
+        axis1: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
+        axis2: (
+            sequencetools.IOSequence | Iterable[sequencetools.IOSequence] | None
+        ) = None,
     ) -> None:
         """Save a plotly HTML file plotting the current test results.
 
@@ -1694,9 +1709,8 @@ def update_integrationtests(
         resultfile.write(docstring)
 
 
-_VariableType: TypeAlias = type[
-    variabletools.Variable | parametertools.SpecialParameter
-]
+type _VariableType = type[variabletools.Variable | parametertools.SpecialParameter]
+"""A variable class, including special parameter classes."""
 
 
 def _enumerate(variables: tuple[_VariableType, ...]) -> str:
@@ -2308,10 +2322,9 @@ def check_generalhooks(indent: int = 0) -> str:
     |check_generalhooks| requires adding their full names to `REFINED_MEMBERS`.
 
     |check_generalhooks| compares the members' annotations (found by parsing the
-    modules' source code, as |GeneralHook| is identical to `Any` at runtime) with the
-    member names listed in the constant `REFINED_MEMBERS` of the plugin module.  Hence,
-    it reports members we forgot to annotate as well as annotated members the plugin
-    ignores.  Currently, both agree:
+    modules' source code) with the member names listed in the constant
+    `REFINED_MEMBERS` of the plugin module.  Hence, it reports members we forgot to
+    annotate as well as annotated members the plugin ignores.  Currently, both agree:
 
     >>> from hydpy.core.testtools import check_generalhooks
     >>> print(check_generalhooks())

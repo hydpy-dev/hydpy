@@ -34,7 +34,6 @@ from typing import (
     overload,
     Protocol,
     TextIO,
-    TypeAlias,
     TypedDict,
     TypeVar,
     TYPE_CHECKING,
@@ -62,119 +61,138 @@ Name = NewType("Name", str)
 Name.__doc__ = """Type for strings that represent names."""
 
 
-Mayberable1: TypeAlias = Union[T_inv, Iterable[T_inv]]
-Mayberable2: TypeAlias = Union[T1, T2, Iterable[T1 | T2]]
-Mayberable3: TypeAlias = Union[T1, T2, T3, Iterable[T1 | T2 | T3]]
-MayNonerable1: TypeAlias = Optional[Union[T_inv, Iterable[T_inv]]]
-MayNonerable2: TypeAlias = Optional[Union[T1, T2, Iterable[T1 | T2]]]
-MayNonerable3: TypeAlias = Optional[Union[T1, T2, T3, Iterable[T1 | T2 | T3]]]
-
-Collection1: TypeAlias = Union[T_inv, Collection[T_inv]]
-Collection2: TypeAlias = Union[T1, T2, Collection[T1 | T2]]
-Collection3: TypeAlias = Union[T1, T2, T3, Collection[T1 | T2 | T3]]
-
-Sequence1: TypeAlias = Union[T_inv, Sequence[T_inv]]
-Sequence2: TypeAlias = Union[T1, T2, Sequence[T1 | T2]]
-Sequence3: TypeAlias = Union[T1, T2, T3, Sequence[T1 | T2 | T3]]
-
 Float = TypeVar("Float", bound=float)
 
-Scalar = TypeVar(
-    "Scalar",
-    numpy.dtype[numpy.float64],
-    numpy.dtype[numpy.int64],
-    numpy.dtype[numpy.bool_],
-    numpy.dtype[numpy.generic],
-    numpy.dtype[numpy.bytes_],
-)
+type NDArrayObject = NDArray[numpy.generic]
+"""Array of arbitrary dimensionality and generic data type."""
+type NDArrayFloat = NDArray[numpy.float64]
+"""Array of arbitrary dimensionality containing floats."""
+type NDArrayInt = NDArray[numpy.int64]
+"""Array of arbitrary dimensionality containing integers."""
+type NDArrayBool = NDArray[numpy.bool_]
+"""Array of arbitrary dimensionality containing booleans."""
 
-NDVector: TypeAlias = numpy.ndarray[tuple[int], Scalar]
-NDMatrix: TypeAlias = numpy.ndarray[tuple[int, int], Scalar]
-NDTensor: TypeAlias = numpy.ndarray[tuple[int, int, int], Scalar]
+type ScalarInputFloat = float | numpy.floating[Any] | numpy.integer[Any] | numpy.bool_
+"""Scalar value convertible to a float."""
+type ScalarInputInt = int | numpy.integer[Any] | numpy.bool_
+"""Scalar value convertible to an integer."""
+type ScalarInputBool = bool | numpy.bool_
+"""Scalar value convertible to a boolean."""
 
-NDArrayObject: TypeAlias = NDArray[numpy.generic]
-NDArrayFloat: TypeAlias = NDArray[numpy.float64]
-NDArrayInt: TypeAlias = NDArray[numpy.int64]
-NDArrayBool: TypeAlias = NDArray[numpy.bool_]
-
-ScalarInputFloat: TypeAlias = Union[
-    float, numpy.floating[Any], numpy.integer[Any], numpy.bool_
-]
-ScalarInputInt: TypeAlias = Union[int, numpy.integer[Any], numpy.bool_]
-ScalarInputBool: TypeAlias = Union[bool, numpy.bool_]
-_DTypeInputFloat: TypeAlias = numpy.dtype[
+type DTypeInputFloat = numpy.dtype[
     numpy.floating[Any] | numpy.integer[Any] | numpy.bool_
 ]
-_DTypeInputInt: TypeAlias = numpy.dtype[numpy.integer[Any] | numpy.bool_]
-_DTypeInputBool: TypeAlias = numpy.dtype[numpy.bool_]
+"""Data type of arrays convertible to float arrays."""
+type DTypeInputInt = numpy.dtype[numpy.integer[Any] | numpy.bool_]
+"""Data type of arrays convertible to integer arrays."""
+type DTypeInputBool = numpy.dtype[numpy.bool_]
+"""Data type of arrays convertible to boolean arrays."""
 
-Vector: TypeAlias = NDVector[T_inv]
-VectorObject: TypeAlias = NDVector[numpy.dtype[numpy.generic]]
-VectorFloat: TypeAlias = NDVector[numpy.dtype[numpy.float64]]
-VectorInt: TypeAlias = NDVector[numpy.dtype[numpy.int64]]
-VectorBool: TypeAlias = NDVector[numpy.dtype[numpy.bool_]]
-VectorInput: TypeAlias = Union[Sequence[T_inv], Vector[T_inv]]
-VectorInputObject: TypeAlias = Union[Sequence[object], VectorObject]
-VectorInputFloat: TypeAlias = Union[
-    Sequence[ScalarInputFloat], numpy.ndarray[tuple[int], _DTypeInputFloat]
-]
-VectorInputInt: TypeAlias = Union[
-    Sequence[ScalarInputInt], numpy.ndarray[tuple[int], _DTypeInputInt]
-]
-VectorInputBool: TypeAlias = Union[
-    Sequence[ScalarInputBool], numpy.ndarray[tuple[int], _DTypeInputBool]
-]
-VectorInputCompleteObject: TypeAlias = Union[object, VectorInputObject]
-VectorInputCompleteFloat: TypeAlias = Union[ScalarInputFloat, VectorInputFloat]
-VectorInputCompleteInt: TypeAlias = Union[ScalarInputInt, VectorInputInt]
-VectorInputCompleteBool: TypeAlias = Union[ScalarInputBool, VectorInputBool]
+type VectorObject = numpy.ndarray[tuple[int], numpy.dtype[numpy.generic]]
+"""1-dimensional array of generic data type."""
+type VectorFloat = numpy.ndarray[tuple[int], numpy.dtype[numpy.float64]]
+"""1-dimensional array containing floats."""
+type VectorInt = numpy.ndarray[tuple[int], numpy.dtype[numpy.int64]]
+"""1-dimensional array containing integers."""
+type VectorBool = numpy.ndarray[tuple[int], numpy.dtype[numpy.bool_]]
+"""1-dimensional array containing booleans."""
 
-Matrix: TypeAlias = NDMatrix[T_inv]
-MatrixObject: TypeAlias = NDMatrix[numpy.dtype[numpy.generic]]
-MatrixFloat: TypeAlias = NDMatrix[numpy.dtype[numpy.float64]]
-MatrixInt: TypeAlias = NDMatrix[numpy.dtype[numpy.int64]]
-MatrixBool: TypeAlias = NDMatrix[numpy.dtype[numpy.bool_]]
-MatrixBytes: TypeAlias = NDMatrix[numpy.dtype[numpy.bytes_]]
-MatrixInput: TypeAlias = Union[Sequence[Sequence[T_inv]], Matrix[T_inv]]
-MatrixInputObject: TypeAlias = Union[Sequence[VectorInputObject], MatrixObject]
-MatrixInputFloat: TypeAlias = Union[
-    Sequence[VectorInputFloat], numpy.ndarray[tuple[int, int], _DTypeInputFloat]
-]
-MatrixInputInt: TypeAlias = Union[
-    Sequence[VectorInputInt], numpy.ndarray[tuple[int, int], _DTypeInputInt]
-]
-MatrixInputBool: TypeAlias = Union[
-    Sequence[VectorInputBool], numpy.ndarray[tuple[int, int], _DTypeInputBool]
-]
-MatrixInputCompleteObject: TypeAlias = Union[object, MatrixInputObject]
-MatrixInputCompleteFloat: TypeAlias = Union[ScalarInputFloat, MatrixInputFloat]
-MatrixInputCompleteInt: TypeAlias = Union[ScalarInputInt, MatrixInputInt]
-MatrixInputCompleteBool: TypeAlias = Union[ScalarInputBool, MatrixInputBool]
+type VectorInputObject = Sequence[object] | VectorObject
+"""Values convertible to a 1-dimensional generic array."""
+type VectorInputFloat = (
+    Sequence[ScalarInputFloat] | numpy.ndarray[tuple[int], DTypeInputFloat]
+)
+"""Values convertible to a 1-dimensional float array."""
+type VectorInputInt = (
+    Sequence[ScalarInputInt] | numpy.ndarray[tuple[int], DTypeInputInt]
+)
+"""Values convertible to a 1-dimensional integer array."""
+type VectorInputBool = (
+    Sequence[ScalarInputBool] | numpy.ndarray[tuple[int], DTypeInputBool]
+)
+"""Values convertible to a 1-dimensional boolean array."""
 
-Tensor: TypeAlias = NDTensor[T_inv]
-TensorObject: TypeAlias = NDTensor[numpy.dtype[numpy.generic]]
-TensorFloat: TypeAlias = NDTensor[numpy.dtype[numpy.float64]]
-TensorInt: TypeAlias = NDTensor[numpy.dtype[numpy.int64]]
-TensorBool: TypeAlias = NDTensor[numpy.dtype[numpy.bool_]]
-TensorInput: TypeAlias = Union[Sequence[Sequence[Sequence[T_inv]]], Tensor[T_inv]]
-TensorInputObject: TypeAlias = Union[Sequence[MatrixInputObject], TensorObject]
-TensorInputFloat: TypeAlias = Union[
-    Sequence[MatrixInputFloat], numpy.ndarray[tuple[int, int, int], _DTypeInputFloat]
-]
-TensorInputInt: TypeAlias = Union[
-    Sequence[MatrixInputInt], numpy.ndarray[tuple[int, int, int], _DTypeInputInt]
-]
-TensorInputBool: TypeAlias = Union[
-    Sequence[MatrixInputBool], numpy.ndarray[tuple[int, int, int], _DTypeInputBool]
-]
-TensorInputCompleteObject: TypeAlias = Union[object, TensorInputObject]
-TensorInputCompleteFloat: TypeAlias = Union[ScalarInputFloat, TensorInputFloat]
-TensorInputCompleteInt: TypeAlias = Union[ScalarInputInt, TensorInputInt]
-TensorInputCompleteBool: TypeAlias = Union[ScalarInputBool, TensorInputBool]
+type VectorInputCompleteObject = object | VectorInputObject
+"""Values convertible to a 1-dimensional generic array, including scalars."""
+type VectorInputCompleteFloat = ScalarInputFloat | VectorInputFloat
+"""Values convertible to a 1-dimensional float array, including scalars."""
+type VectorInputCompleteInt = ScalarInputInt | VectorInputInt
+"""Values convertible to a 1-dimensional integer array, including scalars."""
+type VectorInputCompleteBool = ScalarInputBool | VectorInputBool
+"""Values convertible to a 1-dimensional boolean array, including scalars."""
 
-NestedFloat: TypeAlias = Union[
-    ScalarInputFloat, NDArrayFloat, Mapping[str, "NestedFloat"], Sequence["NestedFloat"]
-]
+type MatrixObject = numpy.ndarray[tuple[int, int], numpy.dtype[numpy.generic]]
+"""2-dimensional array of generic data type."""
+type MatrixFloat = numpy.ndarray[tuple[int, int], numpy.dtype[numpy.float64]]
+"""2-dimensional array containing floats."""
+type MatrixInt = numpy.ndarray[tuple[int, int], numpy.dtype[numpy.int64]]
+"""2-dimensional array containing integers."""
+type MatrixBool = numpy.ndarray[tuple[int, int], numpy.dtype[numpy.bool_]]
+"""2-dimensional array containing booleans."""
+type MatrixBytes = numpy.ndarray[tuple[int, int], numpy.dtype[numpy.bytes_]]
+"""2-dimensional array containing bytes."""
+
+type MatrixInputObject = Sequence[VectorInputObject] | MatrixObject
+"""Values convertible to a 2-dimensional generic array."""
+type MatrixInputFloat = (
+    Sequence[VectorInputFloat] | numpy.ndarray[tuple[int, int], DTypeInputFloat]
+)
+"""Values convertible to a 2-dimensional float array."""
+type MatrixInputInt = (
+    Sequence[VectorInputInt] | numpy.ndarray[tuple[int, int], DTypeInputInt]
+)
+"""Values convertible to a 2-dimensional integer array."""
+type MatrixInputBool = (
+    Sequence[VectorInputBool] | numpy.ndarray[tuple[int, int], DTypeInputBool]
+)
+"""Values convertible to a 2-dimensional boolean array."""
+
+type MatrixInputCompleteObject = object | MatrixInputObject
+"""Values convertible to a 2-dimensional generic array, including scalars."""
+type MatrixInputCompleteFloat = ScalarInputFloat | MatrixInputFloat
+"""Values convertible to a 2-dimensional float array, including scalars."""
+type MatrixInputCompleteInt = ScalarInputInt | MatrixInputInt
+"""Values convertible to a 2-dimensional integer array, including scalars."""
+type MatrixInputCompleteBool = ScalarInputBool | MatrixInputBool
+"""Values convertible to a 2-dimensional boolean array, including scalars."""
+
+type TensorObject = numpy.ndarray[tuple[int, int, int], numpy.dtype[numpy.generic]]
+"""3-dimensional array of generic data type."""
+type TensorFloat = numpy.ndarray[tuple[int, int, int], numpy.dtype[numpy.float64]]
+"""3-dimensional array containing floats."""
+type TensorInt = numpy.ndarray[tuple[int, int, int], numpy.dtype[numpy.int64]]
+"""3-dimensional array containing integers."""
+type TensorBool = numpy.ndarray[tuple[int, int, int], numpy.dtype[numpy.bool_]]
+"""3-dimensional array containing booleans."""
+
+type TensorInputObject = Sequence[MatrixInputObject] | TensorObject
+"""Values convertible to a 3-dimensional generic array."""
+type TensorInputFloat = (
+    Sequence[MatrixInputFloat] | numpy.ndarray[tuple[int, int, int], DTypeInputFloat]
+)
+"""Values convertible to a 3-dimensional float array."""
+type TensorInputInt = (
+    Sequence[MatrixInputInt] | numpy.ndarray[tuple[int, int, int], DTypeInputInt]
+)
+"""Values convertible to a 3-dimensional integer array."""
+type TensorInputBool = (
+    Sequence[MatrixInputBool] | numpy.ndarray[tuple[int, int, int], DTypeInputBool]
+)
+"""Values convertible to a 3-dimensional boolean array."""
+
+type TensorInputCompleteObject = object | TensorInputObject
+"""Values convertible to a 3-dimensional generic array, including scalars."""
+type TensorInputCompleteFloat = ScalarInputFloat | TensorInputFloat
+"""Values convertible to a 3-dimensional float array, including scalars."""
+type TensorInputCompleteInt = ScalarInputInt | TensorInputInt
+"""Values convertible to a 3-dimensional integer array, including scalars."""
+type TensorInputCompleteBool = ScalarInputBool | TensorInputBool
+"""Values convertible to a 3-dimensional boolean array, including scalars."""
+
+type NestedFloat = (
+    ScalarInputFloat | NDArrayFloat | Mapping[str, NestedFloat] | Sequence[NestedFloat]
+)
+"""Floats, float arrays, or arbitrarily nested mappings and sequences of them."""
 
 ArrayFloat = TypeVar("ArrayFloat", float, VectorFloat, MatrixFloat, TensorFloat)
 ArrayFloatFlex = TypeVar(
@@ -193,7 +211,8 @@ TM_co = TypeVar("TM_co", bound="modeltools.Model", covariant=True)
 TOM_co = TypeVar("TOM_co", bound="modeltools.Model | None", covariant=True)
 TG_co = TypeVar("TG_co", bound=str, covariant=True)  # G -> sequence group
 
-ConditionValue: TypeAlias = float | NDArrayFloat
+type ConditionValue = float | NDArrayFloat
+"""Value of a condition sequence (a float or a float array)."""
 
 
 class FastAccessVector(Protocol[T_inv]):
@@ -358,25 +377,66 @@ class ConditionsModel(Protocol[TM_co]):
         """Return all (name, entry) pairs."""
 
 
-Conditions: TypeAlias = dict[str, "ConditionsModel[modeltools.Model]"]
+type Conditions = dict[str, "ConditionsModel[modeltools.Model]"]
+"""The condition values of the models of multiple elements, accessible via the element
+names."""
 
-TypeNDIM: TypeAlias = int
-TypeTYPE: TypeAlias = type[float | int | bool]  # ToDo: is still `str` in some cases
-TypeSPAN: TypeAlias = tuple[int | float | bool | None, int | float | bool | None]
-TypeINIT: TypeAlias = int | float | bool | None
-TypeTIME: TypeAlias = bool | None
-TypeNUMERIC: TypeAlias = bool
+type TypeNDIM = int
+"""Type of the `NDIM` attribute of variables (their dimensionality)."""
+type TypeTYPE = type[float | int | bool]
+"""Type of the `TYPE` attribute of variables (their value type)."""
+type TypeSPAN = tuple[int | float | bool | None, int | float | bool | None]
+"""Type of the `SPAN` attribute of variables (their lower and upper boundaries)."""
+type TypeINIT = int | float | bool | None
+"""Type of the `INIT` attribute of variables (their initial value)."""
+type TypeTIME = bool | None
+"""Type of the `TIME` attribute of parameters (how their values relate to the step
+size)."""
+type TypeNUMERIC = bool
+"""Type of the `NUMERIC` attribute of sequences (whether numerical integration
+algorithms handle them)."""
 
 # The following type aliases are broad placeholders for typing different aspects of
 # |Variable| subclasses, which different hooks of HydPy's Mypy plugin narrow:
-GeneralHook: TypeAlias = Any
-ShapeHookGet: TypeAlias = tuple[int, ...]
-ShapeHookSet: TypeAlias = int | tuple[int, ...]
-CallHook: TypeAlias = Union[
-    ScalarInputFloat, VectorInputFloat, MatrixInputFloat, TensorInputFloat
-]
-TrimHook: TypeAlias = Union[CallHook, None]
-ArrayHook: TypeAlias = NDArray[Any]
+type GeneralHook = Any
+"""Values of a variable (for example, its `value` or `series`).
+
+The actual type depends on the variable's dimensionality and type and can be narrowed
+by HydPy's Mypy plugin.
+"""
+type ShapeHookGet = tuple[int, ...]
+"""Shape of a variable, as returned by its `shape` property.
+
+The actual tuple length depends on the variable's dimensionality and can be narrowed
+by HydPy's Mypy plugin.
+"""
+type ShapeHookSet = int | tuple[int, ...]
+"""Shape of a variable, as accepted by its `shape` property.
+
+The actual type depends on the variable's dimensionality and can be narrowed by
+HydPy's Mypy plugin.
+"""
+type CallHook = (
+    ScalarInputFloat | VectorInputFloat | MatrixInputFloat | TensorInputFloat
+)
+"""Values accepted when calling a variable.
+
+The actual types depend on the variable's dimensionality and type and can be narrowed
+by HydPy's Mypy plugin.
+"""
+type TrimHook = CallHook | None
+"""Lower or upper boundary accepted by the `trim` method of a variable.
+
+The actual types depend on the variable's dimensionality and type and can be narrowed
+by HydPy's Mypy plugin.  |None| means using the default boundary, which usually stems
+from the variable's `SPAN` attribute but may depend on other variables.
+"""
+type ArrayHook = NDArray[Any]
+"""Array returned by the `__array__` method of a variable.
+
+The actual type depends on the variable's dimensionality and type and can be narrowed
+by HydPy's Mypy plugin.
+"""
 
 
 class SharableConfiguration(TypedDict):
@@ -396,7 +456,7 @@ class SharableConfiguration(TypedDict):
     computational subunits like the area of hydrological response units)."""
 
 
-DeployMode = Literal[
+type DeployMode = Literal[
     "newsim",
     "oldsim",
     "obs",
@@ -408,8 +468,12 @@ DeployMode = Literal[
     "newsim_update",
     "obs_newsim_update",
 ]
-LineStyle = Literal["-", "--", "-.", ":", "solid", "dashed", "dashdot", "dotted"]
-StepSize = Literal["daily", "d", "monthly", "m", "yearly", "y"]
+"""Modes for deploying a node (see |Node.deploymode|)."""
+
+type LineStyle = Literal["-", "--", "-.", ":", "solid", "dashed", "dashdot", "dotted"]
+"""Line styles supported for plotting time series."""
+type StepSize = Literal["daily", "d", "monthly", "m", "yearly", "y"]
+"""Step sizes supported for aggregating time series before plotting."""
 
 
 class CyParametersProtocol(Protocol):
@@ -453,14 +517,21 @@ class CySubstepModelProtocol(CyModelProtocol):
     """The time left within the current simulation step [s]."""
 
 
-SeriesFileType = Literal["npy", "asc", "nc"]
-SeriesAggregationType = Literal["none", "mean"]
-SeriesConventionType = Literal["model-specific", "HydPy"]
-SimulationModeType = Literal["historical", "forecast"]
+type SeriesFileType = Literal["npy", "asc", "nc"]
+"""File types supported for reading and writing time series (see
+|OptionPropertySeriesFileType|)."""
+type SeriesAggregationType = Literal["none", "mean"]
+"""Supported modes for aggregating time series (see
+|OptionPropertySeriesAggregation|)."""
+type SeriesConventionType = Literal["model-specific", "HydPy"]
+"""Supported naming conventions for reading input time series (see
+|OptionPropertySeriesConvention|)."""
+type SimulationModeType = Literal["historical", "forecast"]
+"""Supported simulation modes (see |OptionPropertySimulationMode|)."""
 
 l1: Literal[1] = 1
 
-MethodGroup = Literal[
+type MethodGroup = Literal[
     "RECEIVER_METHODS",
     "INLET_METHODS",
     "OBSERVER_METHODS",
@@ -473,14 +544,17 @@ MethodGroup = Literal[
     "OUTLET_METHODS",
     "SENDER_METHODS",
 ]
+"""Names of the method groups of models."""
 
-LinkInputOutputSequenceGroup = Literal[
+type LinkInputOutputSequenceGroup = Literal[
     "inlets", "outlets", "observers", "receivers", "senders", "inputs", "outputs"
 ]
+"""Names of all node groups of elements."""
 
-LinkInputSequenceGroup = Literal[
+type LinkInputSequenceGroup = Literal[
     "inlets", "outlets", "observers", "receivers", "senders", "inputs"
 ]
+"""Names of all node groups of elements except `outputs`."""
 
 __all__ = [
     "AbstractContextManager",
@@ -502,10 +576,10 @@ __all__ = [
     "ConditionValue",
     "CyModelProtocol",
     "CySubstepModelProtocol",
-    "Collection1",
-    "Collection2",
-    "Collection3",
     "DeployMode",
+    "DTypeInputBool",
+    "DTypeInputFloat",
+    "DTypeInputInt",
     "FastAccessMatrix",
     "FastAccessTensor",
     "FastAccessVector",
@@ -524,22 +598,19 @@ __all__ = [
     "Literal",
     "l1",
     "Mapping",
-    "Matrix",
     "MatrixBool",
     "MatrixBytes",
     "MatrixFloat",
-    "MatrixInput",
     "MatrixInputBool",
+    "MatrixInputCompleteBool",
+    "MatrixInputCompleteFloat",
+    "MatrixInputCompleteInt",
+    "MatrixInputCompleteObject",
     "MatrixInputFloat",
     "MatrixInputInt",
     "MatrixInputObject",
     "MatrixInt",
-    "Mayberable1",
-    "Mayberable2",
-    "Mayberable3",
-    "MayNonerable1",
-    "MayNonerable2",
-    "MayNonerable3",
+    "MatrixObject",
     "MethodGroup",
     "MutableMapping",
     "Name",
@@ -568,9 +639,6 @@ __all__ = [
     "SeriesConventionType",
     "SeriesFileType",
     "Sequence",
-    "Sequence1",
-    "Sequence2",
-    "Sequence3",
     "SharableConfiguration",
     "SimulationModeType",
     "Sized",
@@ -581,20 +649,22 @@ __all__ = [
     "T1",
     "T2",
     "T3",
-    "Tensor",
     "TensorBool",
     "TensorFloat",
-    "TensorInput",
     "TensorInputBool",
+    "TensorInputCompleteBool",
+    "TensorInputCompleteFloat",
+    "TensorInputCompleteInt",
+    "TensorInputCompleteObject",
     "TensorInputFloat",
     "TensorInputInt",
     "TensorInputObject",
     "TensorInt",
+    "TensorObject",
     "TextIO",
     "TM_co",
     "TOM_co",
     "TrimHook",
-    "TypeAlias",
     "TypeINIT",
     "TypeNDIM",
     "TypeNUMERIC",
@@ -606,14 +676,17 @@ __all__ = [
     "TYPE_CHECKING",
     "Union",
     "Unpack",
-    "Vector",
     "VectorBool",
     "VectorFloat",
     "VectorFloatFlex",
-    "VectorInput",
     "VectorInputBool",
+    "VectorInputCompleteBool",
+    "VectorInputCompleteFloat",
+    "VectorInputCompleteInt",
+    "VectorInputCompleteObject",
     "VectorInputFloat",
     "VectorInputInt",
     "VectorInputObject",
     "VectorInt",
+    "VectorObject",
 ]

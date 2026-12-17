@@ -13,7 +13,9 @@ from hydpy.core import propertytools
 from hydpy.core import timetools
 from hydpy.core.typingtools import *
 
-Date2Float: TypeAlias = Callable[[timetools.Date], float]
+type Date2Float = Callable[[timetools.Date], float]
+"""Function that calculates a time-related value for a given date, for example, the
+month of the year or the standard clock time."""
 
 
 def _get_timegrids(func: Date2Float) -> timetools.Timegrids:

@@ -39,9 +39,9 @@ if TYPE_CHECKING:
     from hydpy.core import timetools
 
 
-Reference: TypeAlias = Union[
-    parametertools.Parameter, parametertools.KeywordArguments[T_inv]
-]
+type Reference[T] = parametertools.Parameter | parametertools.KeywordArguments[T]
+"""A parameter or keyword arguments serving as a reference for writing auxiliary
+files."""
 
 
 class Auxfiler:
@@ -306,8 +306,9 @@ nor does it handle a model named `lland_dd`...
         options = hydpy.pub.options
         for modelname, subauxfiler in self:
             for filename in subauxfiler.get_filenames():
-                with options.parameterstep(parameterstep), options.simulationstep(
-                    simulationstep
+                with (
+                    options.parameterstep(parameterstep),
+                    options.simulationstep(simulationstep),
                 ):
                     model = importtools.prepare_model(modelname)
                     header = model.get_controlfileheader(

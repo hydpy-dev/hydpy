@@ -2,7 +2,8 @@
 
 from hydpy.core.typingtools import *
 
-Input: TypeAlias = Union[float, Double, PDouble]
+type Input = float | Double | PDouble
+"""A float or a (pointer to a) double object."""
 
 class DoubleBase:
     def __neg__(self) -> Double: ...

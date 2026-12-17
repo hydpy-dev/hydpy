@@ -297,7 +297,8 @@ You can set another |float| value before writing a NetCDF file:
 
 TypeNetCDFVariable = TypeVar("TypeNetCDFVariable", bound="NetCDFVariable")
 
-FlatUnion: TypeAlias = Union["NetCDFVariableFlatReader", "NetCDFVariableFlatWriter"]
+type FlatUnion = NetCDFVariableFlatReader | NetCDFVariableFlatWriter
+"""NetCDF variable reading or writing data in the flat format."""
 
 
 def summarise_ncfile(ncfile: netcdf4.Dataset | str, /) -> str:

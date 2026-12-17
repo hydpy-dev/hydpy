@@ -30,8 +30,6 @@ if TYPE_CHECKING:
 
 _builtinnames = set(dir(builtins))
 
-ReprArg: TypeAlias = Union[float, Iterable[float], Iterable[Iterable[float]]]
-
 
 def classname(self: object) -> str:
     """Return the class name of the given instance object or class.
@@ -909,7 +907,7 @@ def repr_values(values: VectorInputObject) -> str:
     return ", ".join(repr_(value) for value in values)
 
 
-def repr_numbers(values: ReprArg) -> str:
+def repr_numbers(values: float | Iterable[float] | Iterable[Iterable[float]]) -> str:
     """Return comma separated representations of the given numbers using function
     |repr_|.
 

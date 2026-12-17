@@ -18,17 +18,22 @@ from hydpy.models.sw1d import sw1d_senders
 
 # pick data from and pass data to link sequences
 
-RoutingModels_V1_V2: TypeAlias = Union[
-    "routinginterfaces.RoutingModel_V1", "routinginterfaces.RoutingModel_V2"
-]
-RoutingModels_V1_V2_V3: TypeAlias = Union[
-    "routinginterfaces.RoutingModel_V1",
-    "routinginterfaces.RoutingModel_V2",
-    "routinginterfaces.RoutingModel_V3",
-]
-RoutingModels_V2_V3: TypeAlias = Union[
-    "routinginterfaces.RoutingModel_V2", "routinginterfaces.RoutingModel_V3"
-]
+type RoutingModels_V1_V2 = (
+    routinginterfaces.RoutingModel_V1 | routinginterfaces.RoutingModel_V2
+)
+"""Routing submodels following interface 1 or 2."""
+
+type RoutingModels_V1_V2_V3 = (
+    routinginterfaces.RoutingModel_V1
+    | routinginterfaces.RoutingModel_V2
+    | routinginterfaces.RoutingModel_V3
+)
+"""Routing submodels following interface 1, 2, or 3."""
+
+type RoutingModels_V2_V3 = (
+    routinginterfaces.RoutingModel_V2 | routinginterfaces.RoutingModel_V3
+)
+"""Routing submodels following interface 2 or 3."""
 
 
 class Pick_Inflow_V1(modeltools.Method):

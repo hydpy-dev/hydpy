@@ -72,12 +72,14 @@ else:
     from hydpy.cythons.autogen import smoothutils
 
 
-Member: TypeAlias = type[
+type Member = type[
     variabletools.Variable
     | parametertools.SpecialParameter
     | modeltools.Method
     | modeltools.Submodel
 ]
+"""Types of the members (variables, methods, and |Submodel| subclasses) that models
+select."""
 
 
 class Priority(enum.Enum):
@@ -863,16 +865,14 @@ class Substituter:
         False
 
         Module |typingtools| is unique, as it is the only one for which
-        |Substituter.consider_member| returns |True| all explicitly exported type
-        aliases:
+        |Substituter.consider_member| returns |True| for all explicitly exported
+        members, including those defined elsewhere, like |NDArray|:
 
         >>> from hydpy.core import sequencetools, typingtools
-        >>> Substituter.consider_member(
-        ...     "NDArrayFloat", typingtools.NDArrayFloat, typingtools)
+        >>> Substituter.consider_member("NDArray", typingtools.NDArray, typingtools)
         True
 
-        >>> Substituter.consider_member(
-        ...     "NDArrayFloat", typingtools.NDArrayFloat, sequencetools)
+        >>> Substituter.consider_member("NDArray", typingtools.NDArray, sequencetools)
         False
 
         For descriptor instances (with method `__get__`) being members of classes
@@ -1162,7 +1162,8 @@ class Substituter:
 :attr:`~hydpy.auxs.calibtools.RuleIUH.update_parameters`
 
         Module |typingtools| is unique, as it is the only one for which
-        |Substituter.add_module| considers all explicitly exported type aliases:
+        |Substituter.add_module| considers all explicitly exported members, including
+        those defined elsewhere, like |NDArray|:
 
         >>> from hydpy.core import typingtools
         >>> substituter.add_module(typingtools)
@@ -1832,18 +1833,20 @@ title="hydpy.interfaces.aetinterfaces.AETModel_V1">\
     )
 
 
-Port: TypeAlias = (
+type Port = (
     modeltools.SubmodelProperty[modeltools.SubmodelInterface]
     | modeltools.SubmodelsProperty[modeltools.SubmodelInterface]
 )
+"""Property of a main model for connecting to one or more submodels."""
 
-Subgraphs: TypeAlias = dict[
-    type[modeltools.Model], dict[Port, list[type[modeltools.Model]]]
-]
+type Subgraphs = dict[type[modeltools.Model], dict[Port, list[type[modeltools.Model]]]]
+"""The submodel types connectable to the ports of each main model type."""
 
-Graph: TypeAlias = dict[
-    type[modeltools.Model], dict[Port, tuple["Graph", list[type[modeltools.Model]]]]
+type Graph = dict[
+    type[modeltools.Model], dict[Port, tuple[Graph, list[type[modeltools.Model]]]]
 ]
+"""Recursive representation of the main model types, their ports, and the connectable
+submodel types."""
 
 
 class SubmodelGraph:

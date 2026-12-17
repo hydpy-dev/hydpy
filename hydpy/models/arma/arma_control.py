@@ -12,7 +12,7 @@ from hydpy.core import parametertools
 from hydpy.core.typingtools import *
 from hydpy.auxs import iuhtools
 
-ResponseInput: TypeAlias = iuhtools.IUH | Sequence[VectorInputFloat]
+type ResponseInput = iuhtools.IUH | Sequence[VectorInputFloat]
 """A single response function, defined by an |IUH| instance or by a sequence (usually
 a tuple or list) containing the autoregressive and the moving average coefficients."""
 

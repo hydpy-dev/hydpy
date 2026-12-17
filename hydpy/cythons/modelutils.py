@@ -409,7 +409,7 @@ class Lines(list[str]):
     def __init__(self, *args: str) -> None:
         super().__init__(args)
 
-    def add(self, indent: int, line: Mayberable1[str]) -> None:
+    def add(self, indent: int, line: str | Iterable[str]) -> None:
         """Append the given text line with prefixed spaces following the given number
         of indentation levels."""
         if isinstance(line, str):

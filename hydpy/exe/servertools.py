@@ -274,7 +274,7 @@ ID = NewType("ID", str)
 ID.__doc__ = """Type for strings that identify "artificial" *HydPy* instances (from a
 client's point of view)."""
 
-DataFormat = Literal["python", "json"]
+type DataFormat = Literal["python", "json"]
 """The data formats supported by the *HydPy* server for exchanging data with its
 clients."""
 

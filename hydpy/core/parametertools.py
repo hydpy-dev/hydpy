@@ -37,7 +37,7 @@ TypeSubParameters = TypeVar(
     "TypeSubParameters", bound="SubParameters[modeltools.Model]"
 )
 
-AnyParameter: TypeAlias = "Parameter | SpecialParameter"
+type AnyParameter = Parameter | SpecialParameter
 """Type alias for regular (|Parameter|) and special (|SpecialParameter|) parameters."""
 
 

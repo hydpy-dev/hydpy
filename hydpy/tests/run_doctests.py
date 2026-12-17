@@ -34,14 +34,11 @@ class _FilterFilenames:
         return tuple(filenames)
 
 
-DocTest = dict[str, tuple[unittest.TestResult, int]]
-
-
 class DocTests(NamedTuple):
     """Stores the results of the successfull and failing test runs seperately."""
 
-    successfull: DocTest
-    failing: DocTest
+    successfull: dict[str, tuple[unittest.TestResult, int]]
+    failing: dict[str, tuple[unittest.TestResult, int]]
 
 
 @click.command()
@@ -163,9 +160,11 @@ def main(  # pylint: disable=too-many-branches
                 else:
                     if name[-4:] in (".rst", ".pyx"):
                         name = name[name.find("hydpy" + os.sep) :]
-                    with warnings.catch_warnings(), open(
-                        os.devnull, "w", encoding=config.ENCODING
-                    ) as file_, devicetools.clear_registries_temporarily():
+                    with (
+                        warnings.catch_warnings(),
+                        open(os.devnull, "w", encoding=config.ENCODING) as file_,
+                        devicetools.clear_registries_temporarily(),
+                    ):
                         testtools.prepare_testing(
                             usecython=mode == "Cython", threads=threads
                         )

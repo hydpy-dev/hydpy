@@ -108,20 +108,33 @@ else:
 
 TypeDevice = TypeVar("TypeDevice", bound="Device")
 TypeDevices = TypeVar("TypeDevices", bound="Devices[Any]")
-NodeOrElement: TypeAlias = Union["Node", "Element"]
+
+type NodeOrElement = Node | Element
+"""A |Node| or an |Element| object."""
+
 TypeNodeElement = TypeVar("TypeNodeElement", "Node", "Element", NodeOrElement)
 
-NodesConstrArg: TypeAlias = MayNonerable2["Node", str]
-ElementsConstrArg: TypeAlias = MayNonerable2["Element", str]
-NodeConstrArg: TypeAlias = Union["Node", str]
-ElementConstrArg: TypeAlias = Union["Element", str]
-IOSequenceArg: TypeAlias = Union[
-    sequencetools.IOSequence, type[sequencetools.IOSequence], str
-]
+type NodesConstrArg = Node | str | Iterable[Node | str] | None
+"""One or more |Node| objects or node names, as accepted when creating |Nodes|
+objects."""
 
-NodeVariableType: TypeAlias = Union[
-    sequencetools.InOutSequenceTypes, "FusedVariable", str
-]
+type ElementsConstrArg = Element | str | Iterable[Element | str] | None
+"""One or more |Element| objects or element names, as accepted when creating |Elements|
+objects."""
+
+type NodeConstrArg = Node | str
+"""A |Node| object or a node name, as accepted when creating |Node| objects."""
+
+type ElementConstrArg = Element | str
+"""An |Element| object or an element name, as accepted when creating |Element|
+objects."""
+
+type IOSequenceArg = sequencetools.IOSequence | type[sequencetools.IOSequence] | str
+"""An |IOSequence| object, an |IOSequence| subclass, or its name."""
+
+type NodeVariableType = sequencetools.InOutSequenceTypes | FusedVariable | str
+"""Variable a node handles, defined by an input, output, or link sequence subclass, a
+|FusedVariable| object, or a string."""
 
 _default_variable: NodeVariableType = "Q"
 
@@ -702,7 +715,9 @@ classes `Node` and `str`.
     _shadowed_keywords: set[str]
 
     def __new__(
-        cls, *values: MayNonerable2[TypeDevice, str], mutable: bool = True
+        cls,
+        *values: TypeDevice | str | Iterable[TypeDevice | str] | None,
+        mutable: bool = True,
     ) -> Devices[Any]:
         if len(values) == 1 and isinstance(values[0], Devices):
             return values[0]
@@ -1108,19 +1123,25 @@ conflict with using their names as identifiers.
     def __len__(self) -> int:
         return len(self._name2device)
 
-    def __add__(self: TypeDevices, other: Mayberable2[TypeDevice, str]) -> TypeDevices:
+    def __add__(
+        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
+    ) -> TypeDevices:
         new = copy.copy(self)
         new._mutable = True
         for device in type(self)(other):
             new.add_device(device)
         return new
 
-    def __iadd__(self: TypeDevices, other: Mayberable2[TypeDevice, str]) -> TypeDevices:
+    def __iadd__(
+        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
+    ) -> TypeDevices:
         for device in type(self)(other):
             self.add_device(device)
         return self
 
-    def __sub__(self: TypeDevices, other: Mayberable2[TypeDevice, str]) -> TypeDevices:
+    def __sub__(
+        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
+    ) -> TypeDevices:
         new = copy.copy(self)
         new._mutable = True
         for device in type(self)(other):
@@ -1130,7 +1151,9 @@ conflict with using their names as identifiers.
                 pass
         return new
 
-    def __isub__(self: TypeDevices, other: Mayberable2[TypeDevice, str]) -> TypeDevices:
+    def __isub__(
+        self: TypeDevices, other: TypeDevice | str | Iterable[TypeDevice | str]
+    ) -> TypeDevices:
         for device in type(self)(other):
             try:
                 self.remove_device(device)
@@ -1212,7 +1235,7 @@ class Nodes(Devices["Node"]):
 
     def __new__(
         cls,
-        *values: MayNonerable2[Node, str],
+        *values: Node | str | Iterable[Node | str] | None,
         mutable: bool = True,
         defaultvariable: NodeVariableType = "Q",
     ) -> Nodes:
@@ -2040,7 +2063,7 @@ a valid variable identifier.  ...
         """
         return self._keywords
 
-    def _set_keywords(self, keywords: MayNonerable1[str]) -> None:
+    def _set_keywords(self, keywords: str | Iterable[str] | None) -> None:
         keywords = tuple(objecttools.extract(keywords, (str,), True))
         self._keywords.update(*keywords)
 
@@ -2108,7 +2131,7 @@ following error occurred: Adding devices to immutable Elements objects is not al
         self,
         value: NodeConstrArg,
         variable: NodeVariableType | None = None,
-        keywords: MayNonerable1[str] = None,
+        keywords: str | Iterable[str] | None = None,
     ) -> None:
         # pylint: disable=unused-argument
         # required for consistincy with Device.__new__
@@ -3211,7 +3234,7 @@ already a collective `NileRiver` member.
         inputs: NodesConstrArg = None,
         outputs: NodesConstrArg = None,
         collective: str | None = None,
-        keywords: MayNonerable1[str] = None,
+        keywords: str | Iterable[str] | None = None,
     ) -> None:
         # pylint: disable=unused-argument
         # required for consistincy with Device.__new__
@@ -4034,7 +4057,9 @@ sequence named `xy`.
                 lines = [f'{prefix}Element("{self.name}",']
                 if (collective := self.collective) is not None:
                     lines.append(f'{blanks}collective="{collective}",')
-                for groupname in typing.get_args(LinkInputOutputSequenceGroup):
+                for groupname in typing.get_args(
+                    LinkInputOutputSequenceGroup.__value__
+                ):
                     group = getattr(self, groupname, None)
                     if group:
                         subprefix = f"{blanks}{groupname}="

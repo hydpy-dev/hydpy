@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../../../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>hydpy.core.typingtools &#8212; HydPy 7.0dev0 documentation</title>
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/classic.css?v=72aa22fa" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/graphviz.css?v=4ae1632d" />
+    
+    <script src="../../../_static/documentation_options.js?v=a3767c0e"></script>
+    <script src="../../../_static/doctools.js?v=888ff710"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="../../../_static/toctree.js"></script>
+    
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+  </head><body>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             accesskey="I">index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">HydPy 7.0dev0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" accesskey="U">Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">hydpy.core.typingtools</a></li> 
+      </ul>
+    </div>  
+
+    <div class="document">
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+            <p class="logo"><a href="../../../index.html">
+              <img class="logo" src="../../../_static/HydPy_Logo.png" alt="Logo"/>
+            </a></p>
+  <div>
+    <h3><a href="../../../index.html">Table of Contents</a></h3>
+    <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../example_projects.html">Example Projects</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quick Start</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../user_guide.html">User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../developer_guide.html">Developer Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../reference_manual.html">Reference Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../zbibliography.html">Bibliography</a></li>
+</ul>
+
+  </div>
+<div id="searchbox" style="display: none" role="search">
+  <h3 id="searchlabel">Quick search</h3>
+    <div class="searchformwrapper">
+    <form class="search" action="../../../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script>
+        </div>
+      </div>
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          <div class="body" role="main">
+            
+  <h1>Source code for hydpy.core.typingtools</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""This module implements some "types" to be used for static (and eventually dynamical)</span>
+<span class="sd">typing."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Callable</span><span class="p">,</span>
+    <span class="n">Collection</span><span class="p">,</span>
+    <span class="n">Generator</span><span class="p">,</span>
+    <span class="n">Hashable</span><span class="p">,</span>
+    <span class="n">ItemsView</span><span class="p">,</span>
+    <span class="n">Iterable</span><span class="p">,</span>
+    <span class="n">Iterator</span><span class="p">,</span>
+    <span class="n">KeysView</span><span class="p">,</span>
+    <span class="n">Mapping</span><span class="p">,</span>
+    <span class="n">MutableMapping</span><span class="p">,</span>
+    <span class="n">Sized</span><span class="p">,</span>
+    <span class="n">Sequence</span><span class="p">,</span>
+    <span class="n">ValuesView</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">contextlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">AbstractContextManager</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Any</span><span class="p">,</span>
+    <span class="n">cast</span><span class="p">,</span>
+    <span class="n">ClassVar</span><span class="p">,</span>
+    <span class="n">Concatenate</span><span class="p">,</span>
+    <span class="n">Final</span><span class="p">,</span>
+    <span class="n">Generic</span><span class="p">,</span>
+    <span class="n">get_type_hints</span><span class="p">,</span>
+    <span class="n">Literal</span><span class="p">,</span>
+    <span class="n">NamedTuple</span><span class="p">,</span>
+    <span class="n">NewType</span><span class="p">,</span>
+    <span class="n">NoReturn</span><span class="p">,</span>
+    <span class="n">Optional</span><span class="p">,</span>
+    <span class="n">overload</span><span class="p">,</span>
+    <span class="n">Protocol</span><span class="p">,</span>
+    <span class="n">TextIO</span><span class="p">,</span>
+    <span class="n">TypedDict</span><span class="p">,</span>
+    <span class="n">TypeVar</span><span class="p">,</span>
+    <span class="n">TYPE_CHECKING</span><span class="p">,</span>
+    <span class="n">Union</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing_extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">assert_never</span><span class="p">,</span> <span class="n">Never</span><span class="p">,</span> <span class="n">ParamSpec</span><span class="p">,</span> <span class="n">Self</span><span class="p">,</span> <span class="n">Unpack</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">NDArray</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">hydpy.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">modeltools</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">hydpy.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">parametertools</span>
+
+<span class="n">T_inv</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T_inv"</span><span class="p">)</span>
+<span class="n">T_co</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T_co"</span><span class="p">,</span> <span class="n">covariant</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">T_contra</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T_contra"</span><span class="p">,</span> <span class="n">contravariant</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">T1</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T1"</span><span class="p">)</span>
+<span class="n">T2</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T2"</span><span class="p">)</span>
+<span class="n">T3</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T3"</span><span class="p">)</span>
+
+<span class="n">P_</span> <span class="o">=</span> <span class="n">ParamSpec</span><span class="p">(</span><span class="s2">"P_"</span><span class="p">)</span>
+
+<span class="n">Name</span> <span class="o">=</span> <span class="n">NewType</span><span class="p">(</span><span class="s2">"Name"</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span>
+<span class="n">Name</span><span class="o">.</span><span class="vm">__doc__</span> <span class="o">=</span> <span class="s2">"""Type for strings that represent names."""</span>
+
+
+<span class="n">Float</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"Float"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+
+<span class="nb">type</span> <span class="n">NDArrayObject</span> <span class="o">=</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">generic</span><span class="p">]</span>
+<span class="sd">"""Array of arbitrary dimensionality and generic data type."""</span>
+<span class="nb">type</span> <span class="n">NDArrayFloat</span> <span class="o">=</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">]</span>
+<span class="sd">"""Array of arbitrary dimensionality containing floats."""</span>
+<span class="nb">type</span> <span class="n">NDArrayInt</span> <span class="o">=</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">]</span>
+<span class="sd">"""Array of arbitrary dimensionality containing integers."""</span>
+<span class="nb">type</span> <span class="n">NDArrayBool</span> <span class="o">=</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">]</span>
+<span class="sd">"""Array of arbitrary dimensionality containing booleans."""</span>
+
+<span class="nb">type</span> <span class="n">ScalarInputFloat</span> <span class="o">=</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">floating</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">integer</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span>
+<span class="sd">"""Scalar value convertible to a float."""</span>
+<span class="nb">type</span> <span class="n">ScalarInputInt</span> <span class="o">=</span> <span class="nb">int</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">integer</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span>
+<span class="sd">"""Scalar value convertible to an integer."""</span>
+<span class="nb">type</span> <span class="n">ScalarInputBool</span> <span class="o">=</span> <span class="nb">bool</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span>
+<span class="sd">"""Scalar value convertible to a boolean."""</span>
+
+<span class="nb">type</span> <span class="n">DTypeInputFloat</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span>
+    <span class="n">numpy</span><span class="o">.</span><span class="n">floating</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">integer</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span>
+<span class="p">]</span>
+<span class="sd">"""Data type of arrays convertible to float arrays."""</span>
+<span class="nb">type</span> <span class="n">DTypeInputInt</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">integer</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">]</span>
+<span class="sd">"""Data type of arrays convertible to integer arrays."""</span>
+<span class="nb">type</span> <span class="n">DTypeInputBool</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">]</span>
+<span class="sd">"""Data type of arrays convertible to boolean arrays."""</span>
+
+<span class="nb">type</span> <span class="n">VectorObject</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">generic</span><span class="p">]]</span>
+<span class="sd">"""1-dimensional array of generic data type."""</span>
+<span class="nb">type</span> <span class="n">VectorFloat</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">]]</span>
+<span class="sd">"""1-dimensional array containing floats."""</span>
+<span class="nb">type</span> <span class="n">VectorInt</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">]]</span>
+<span class="sd">"""1-dimensional array containing integers."""</span>
+<span class="nb">type</span> <span class="n">VectorBool</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">]]</span>
+<span class="sd">"""1-dimensional array containing booleans."""</span>
+
+<span class="nb">type</span> <span class="n">VectorInputObject</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="n">VectorObject</span>
+<span class="sd">"""Values convertible to a 1-dimensional generic array."""</span>
+<span class="nb">type</span> <span class="n">VectorInputFloat</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">ScalarInputFloat</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputFloat</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 1-dimensional float array."""</span>
+<span class="nb">type</span> <span class="n">VectorInputInt</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">ScalarInputInt</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputInt</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 1-dimensional integer array."""</span>
+<span class="nb">type</span> <span class="n">VectorInputBool</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">ScalarInputBool</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputBool</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 1-dimensional boolean array."""</span>
+
+<span class="nb">type</span> <span class="n">VectorInputCompleteObject</span> <span class="o">=</span> <span class="nb">object</span> <span class="o">|</span> <span class="n">VectorInputObject</span>
+<span class="sd">"""Values convertible to a 1-dimensional generic array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">VectorInputCompleteFloat</span> <span class="o">=</span> <span class="n">ScalarInputFloat</span> <span class="o">|</span> <span class="n">VectorInputFloat</span>
+<span class="sd">"""Values convertible to a 1-dimensional float array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">VectorInputCompleteInt</span> <span class="o">=</span> <span class="n">ScalarInputInt</span> <span class="o">|</span> <span class="n">VectorInputInt</span>
+<span class="sd">"""Values convertible to a 1-dimensional integer array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">VectorInputCompleteBool</span> <span class="o">=</span> <span class="n">ScalarInputBool</span> <span class="o">|</span> <span class="n">VectorInputBool</span>
+<span class="sd">"""Values convertible to a 1-dimensional boolean array, including scalars."""</span>
+
+<span class="nb">type</span> <span class="n">MatrixObject</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">generic</span><span class="p">]]</span>
+<span class="sd">"""2-dimensional array of generic data type."""</span>
+<span class="nb">type</span> <span class="n">MatrixFloat</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">]]</span>
+<span class="sd">"""2-dimensional array containing floats."""</span>
+<span class="nb">type</span> <span class="n">MatrixInt</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">]]</span>
+<span class="sd">"""2-dimensional array containing integers."""</span>
+<span class="nb">type</span> <span class="n">MatrixBool</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">]]</span>
+<span class="sd">"""2-dimensional array containing booleans."""</span>
+<span class="nb">type</span> <span class="n">MatrixBytes</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">bytes_</span><span class="p">]]</span>
+<span class="sd">"""2-dimensional array containing bytes."""</span>
+
+<span class="nb">type</span> <span class="n">MatrixInputObject</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">VectorInputObject</span><span class="p">]</span> <span class="o">|</span> <span class="n">MatrixObject</span>
+<span class="sd">"""Values convertible to a 2-dimensional generic array."""</span>
+<span class="nb">type</span> <span class="n">MatrixInputFloat</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">VectorInputFloat</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputFloat</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 2-dimensional float array."""</span>
+<span class="nb">type</span> <span class="n">MatrixInputInt</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">VectorInputInt</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputInt</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 2-dimensional integer array."""</span>
+<span class="nb">type</span> <span class="n">MatrixInputBool</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">VectorInputBool</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputBool</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 2-dimensional boolean array."""</span>
+
+<span class="nb">type</span> <span class="n">MatrixInputCompleteObject</span> <span class="o">=</span> <span class="nb">object</span> <span class="o">|</span> <span class="n">MatrixInputObject</span>
+<span class="sd">"""Values convertible to a 2-dimensional generic array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">MatrixInputCompleteFloat</span> <span class="o">=</span> <span class="n">ScalarInputFloat</span> <span class="o">|</span> <span class="n">MatrixInputFloat</span>
+<span class="sd">"""Values convertible to a 2-dimensional float array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">MatrixInputCompleteInt</span> <span class="o">=</span> <span class="n">ScalarInputInt</span> <span class="o">|</span> <span class="n">MatrixInputInt</span>
+<span class="sd">"""Values convertible to a 2-dimensional integer array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">MatrixInputCompleteBool</span> <span class="o">=</span> <span class="n">ScalarInputBool</span> <span class="o">|</span> <span class="n">MatrixInputBool</span>
+<span class="sd">"""Values convertible to a 2-dimensional boolean array, including scalars."""</span>
+
+<span class="nb">type</span> <span class="n">TensorObject</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">generic</span><span class="p">]]</span>
+<span class="sd">"""3-dimensional array of generic data type."""</span>
+<span class="nb">type</span> <span class="n">TensorFloat</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">float64</span><span class="p">]]</span>
+<span class="sd">"""3-dimensional array containing floats."""</span>
+<span class="nb">type</span> <span class="n">TensorInt</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">int64</span><span class="p">]]</span>
+<span class="sd">"""3-dimensional array containing integers."""</span>
+<span class="nb">type</span> <span class="n">TensorBool</span> <span class="o">=</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">numpy</span><span class="o">.</span><span class="n">dtype</span><span class="p">[</span><span class="n">numpy</span><span class="o">.</span><span class="n">bool_</span><span class="p">]]</span>
+<span class="sd">"""3-dimensional array containing booleans."""</span>
+
+<span class="nb">type</span> <span class="n">TensorInputObject</span> <span class="o">=</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">MatrixInputObject</span><span class="p">]</span> <span class="o">|</span> <span class="n">TensorObject</span>
+<span class="sd">"""Values convertible to a 3-dimensional generic array."""</span>
+<span class="nb">type</span> <span class="n">TensorInputFloat</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">MatrixInputFloat</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputFloat</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 3-dimensional float array."""</span>
+<span class="nb">type</span> <span class="n">TensorInputInt</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">MatrixInputInt</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputInt</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 3-dimensional integer array."""</span>
+<span class="nb">type</span> <span class="n">TensorInputBool</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">Sequence</span><span class="p">[</span><span class="n">MatrixInputBool</span><span class="p">]</span> <span class="o">|</span> <span class="n">numpy</span><span class="o">.</span><span class="n">ndarray</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">DTypeInputBool</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Values convertible to a 3-dimensional boolean array."""</span>
+
+<span class="nb">type</span> <span class="n">TensorInputCompleteObject</span> <span class="o">=</span> <span class="nb">object</span> <span class="o">|</span> <span class="n">TensorInputObject</span>
+<span class="sd">"""Values convertible to a 3-dimensional generic array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">TensorInputCompleteFloat</span> <span class="o">=</span> <span class="n">ScalarInputFloat</span> <span class="o">|</span> <span class="n">TensorInputFloat</span>
+<span class="sd">"""Values convertible to a 3-dimensional float array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">TensorInputCompleteInt</span> <span class="o">=</span> <span class="n">ScalarInputInt</span> <span class="o">|</span> <span class="n">TensorInputInt</span>
+<span class="sd">"""Values convertible to a 3-dimensional integer array, including scalars."""</span>
+<span class="nb">type</span> <span class="n">TensorInputCompleteBool</span> <span class="o">=</span> <span class="n">ScalarInputBool</span> <span class="o">|</span> <span class="n">TensorInputBool</span>
+<span class="sd">"""Values convertible to a 3-dimensional boolean array, including scalars."""</span>
+
+<span class="nb">type</span> <span class="n">NestedFloat</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">ScalarInputFloat</span> <span class="o">|</span> <span class="n">NDArrayFloat</span> <span class="o">|</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">NestedFloat</span><span class="p">]</span> <span class="o">|</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">NestedFloat</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="sd">"""Floats, float arrays, or arbitrarily nested mappings and sequences of them."""</span>
+
+<span class="n">ArrayFloat</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"ArrayFloat"</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">VectorFloat</span><span class="p">,</span> <span class="n">MatrixFloat</span><span class="p">,</span> <span class="n">TensorFloat</span><span class="p">)</span>
+<span class="n">ArrayFloatFlex</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span>
+    <span class="s2">"ArrayFloatFlex"</span><span class="p">,</span>
+    <span class="nb">float</span><span class="p">,</span>
+    <span class="n">VectorFloat</span><span class="p">,</span>
+    <span class="n">MatrixFloat</span><span class="p">,</span>
+    <span class="n">TensorFloat</span><span class="p">,</span>
+    <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">VectorFloat</span><span class="p">],</span>
+    <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">MatrixFloat</span><span class="p">],</span>
+    <span class="n">Union</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">TensorFloat</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">VectorFloatFlex</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"VectorFloatFlex"</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="n">VectorFloat</span><span class="p">)</span>
+
+<span class="n">TM_co</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"TM_co"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="s2">"modeltools.Model"</span><span class="p">,</span> <span class="n">covariant</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">TOM_co</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"TOM_co"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="s2">"modeltools.Model | None"</span><span class="p">,</span> <span class="n">covariant</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">TG_co</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"TG_co"</span><span class="p">,</span> <span class="n">bound</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">covariant</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>  <span class="c1"># G -&gt; sequence group</span>
+
+<span class="nb">type</span> <span class="n">ConditionValue</span> <span class="o">=</span> <span class="nb">float</span> <span class="o">|</span> <span class="n">NDArrayFloat</span>
+<span class="sd">"""Value of a condition sequence (a float or a float array)."""</span>
+
+
+<div class="viewcode-block" id="FastAccessVector">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.FastAccessVector">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">FastAccessVector</span><span class="p">(</span><span class="n">Protocol</span><span class="p">[</span><span class="n">T_inv</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""A 1-dimensional array handled by a `fastaccess` object.</span>
+
+<span class="sd">    HydPy's Mypy plugin applies this protocol to all 1-dimensional variables.  In</span>
+<span class="sd">    contrast to Numpy's type stubs, indexing with an integer returns a scalar of the</span>
+<span class="sd">    array's value type.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T_inv</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">T_inv</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span></div>
+
+
+
+<div class="viewcode-block" id="FastAccessMatrix">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.FastAccessMatrix">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">FastAccessMatrix</span><span class="p">(</span><span class="n">Protocol</span><span class="p">[</span><span class="n">T_inv</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""A 2-dimensional array handled by a `fastaccess` object.</span>
+
+<span class="sd">    HydPy's Mypy plugin applies this protocol to all 2-dimensional variables.  In</span>
+<span class="sd">    contrast to Numpy's type stubs, indexing with a tuple of two integers returns a</span>
+<span class="sd">    scalar of the array's value type, and indexing with a single integer returns a</span>
+<span class="sd">    |FastAccessVector|.</span>
+<span class="sd">    """</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T_inv</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FastAccessVector</span><span class="p">[</span><span class="n">T_inv</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="o">/</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T_inv</span> <span class="o">|</span> <span class="n">FastAccessVector</span><span class="p">[</span><span class="n">T_inv</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">value</span><span class="p">:</span> <span class="n">T_inv</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">FastAccessVector</span><span class="p">[</span><span class="n">T_inv</span><span class="p">],</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">T_inv</span> <span class="o">|</span> <span class="n">FastAccessVector</span><span class="p">[</span><span class="n">T_inv</span><span class="p">],</span> <span class="o">/</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span></div>
+
+
+
+<div class="viewcode-block" id="FastAccessTensor">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.FastAccessTensor">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">FastAccessTensor</span><span class="p">(</span><span class="n">Protocol</span><span class="p">[</span><span class="n">T_inv</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""A 3-dimensional array handled by a `fastaccess` object or a Cython extension</span>
+<span class="sd">    class.</span>
+
+<span class="sd">    Indexing with a tuple of three integers returns a scalar of the array's value type,</span>
+<span class="sd">    and indexing with a single integer returns a |FastAccessMatrix|.</span>
+<span class="sd">    """</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T_inv</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FastAccessMatrix</span><span class="p">[</span><span class="n">T_inv</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="o">/</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">T_inv</span> <span class="o">|</span> <span class="n">FastAccessMatrix</span><span class="p">[</span><span class="n">T_inv</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">value</span><span class="p">:</span> <span class="n">T_inv</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="nd">@overload</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">index</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">FastAccessMatrix</span><span class="p">[</span><span class="n">T_inv</span><span class="p">],</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">index</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">value</span><span class="p">:</span> <span class="n">T_inv</span> <span class="o">|</span> <span class="n">FastAccessMatrix</span><span class="p">[</span><span class="n">T_inv</span><span class="p">],</span>
+        <span class="o">/</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span></div>
+
+
+
+<div class="viewcode-block" id="ConditionsGroup">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsGroup">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ConditionsGroup</span><span class="p">(</span><span class="n">Protocol</span><span class="p">[</span><span class="n">TM_co</span><span class="p">,</span> <span class="n">TG_co</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""The values of all condition sequences of a specific group (e.g. `states`) of a</span>
+<span class="sd">    specific model instance, accessible via the sequences' names.</span>
+
+<span class="sd">    The type parameters (the model type and the group name) only serve to allow HydPy's</span>
+<span class="sd">    Mypy plugin to determine the actual type of each condition value.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConditionValue</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__setitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">ConditionValue</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__contains__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span> <span class="o">...</span>
+
+<div class="viewcode-block" id="ConditionsGroup.keys">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsGroup.keys">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keys</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">KeysView</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the names of all entries."""</span></div>
+
+
+<div class="viewcode-block" id="ConditionsGroup.values">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsGroup.values">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValuesView</span><span class="p">[</span><span class="n">ConditionValue</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return all entries."""</span></div>
+
+
+<div class="viewcode-block" id="ConditionsGroup.items">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsGroup.items">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">items</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemsView</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ConditionValue</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return all (name, entry) pairs."""</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="ConditionsSubmodel">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsSubmodel">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ConditionsSubmodel</span><span class="p">(</span><span class="n">Protocol</span><span class="p">[</span><span class="n">TM_co</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""The values of all condition sequences of a specific model instance, accessible</span>
+<span class="sd">    via the sequence groups' names (e.g. `states`).</span>
+
+<span class="sd">    The type parameter (the model type) only serves to allow HydPy's Mypy plugin to</span>
+<span class="sd">    determine the actual type of each condition value.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConditionsGroup</span><span class="p">[</span><span class="n">TM_co</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__contains__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span> <span class="o">...</span>
+
+<div class="viewcode-block" id="ConditionsSubmodel.keys">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsSubmodel.keys">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keys</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">KeysView</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the names of all entries."""</span></div>
+
+
+<div class="viewcode-block" id="ConditionsSubmodel.values">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsSubmodel.values">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValuesView</span><span class="p">[</span><span class="n">ConditionsGroup</span><span class="p">[</span><span class="n">TM_co</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Return all entries."""</span></div>
+
+
+<div class="viewcode-block" id="ConditionsSubmodel.items">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsSubmodel.items">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">items</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemsView</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ConditionsGroup</span><span class="p">[</span><span class="n">TM_co</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Return all (name, entry) pairs."""</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="ConditionsModel">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsModel">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ConditionsModel</span><span class="p">(</span><span class="n">Protocol</span><span class="p">[</span><span class="n">TM_co</span><span class="p">]):</span>
+<span class="w">    </span><span class="sd">"""The values of all condition sequences of a specific main model instance and its</span>
+<span class="sd">    submodels, accessible via the submodels' (dotted) names (e.g. `model` or</span>
+<span class="sd">    `model.rconcmodel`).</span>
+
+<span class="sd">    The type parameter (the main model type) only serves to allow HydPy's Mypy plugin</span>
+<span class="sd">    to determine the actual type of each condition value.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__getitem__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ConditionsSubmodel</span><span class="p">[</span><span class="n">modeltools</span><span class="o">.</span><span class="n">Model</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__iter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__len__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__contains__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">/</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span> <span class="o">...</span>
+
+<div class="viewcode-block" id="ConditionsModel.keys">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsModel.keys">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keys</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">KeysView</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the names of all entries."""</span></div>
+
+
+<div class="viewcode-block" id="ConditionsModel.values">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsModel.values">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ValuesView</span><span class="p">[</span><span class="n">ConditionsSubmodel</span><span class="p">[</span><span class="n">modeltools</span><span class="o">.</span><span class="n">Model</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Return all entries."""</span></div>
+
+
+<div class="viewcode-block" id="ConditionsModel.items">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.ConditionsModel.items">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">items</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ItemsView</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ConditionsSubmodel</span><span class="p">[</span><span class="n">modeltools</span><span class="o">.</span><span class="n">Model</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Return all (name, entry) pairs."""</span></div>
+</div>
+
+
+
+<span class="nb">type</span> <span class="n">Conditions</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="s2">"ConditionsModel[modeltools.Model]"</span><span class="p">]</span>
+<span class="sd">"""The condition values of the models of multiple elements, accessible via the element</span>
+<span class="sd">names."""</span>
+
+<span class="nb">type</span> <span class="n">TypeNDIM</span> <span class="o">=</span> <span class="nb">int</span>
+<span class="sd">"""Type of the `NDIM` attribute of variables (their dimensionality)."""</span>
+<span class="nb">type</span> <span class="n">TypeTYPE</span> <span class="o">=</span> <span class="nb">type</span><span class="p">[</span><span class="nb">float</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">bool</span><span class="p">]</span>
+<span class="sd">"""Type of the `TYPE` attribute of variables (their value type)."""</span>
+<span class="nb">type</span> <span class="n">TypeSPAN</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span>
+<span class="sd">"""Type of the `SPAN` attribute of variables (their lower and upper boundaries)."""</span>
+<span class="nb">type</span> <span class="n">TypeINIT</span> <span class="o">=</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">float</span> <span class="o">|</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="sd">"""Type of the `INIT` attribute of variables (their initial value)."""</span>
+<span class="nb">type</span> <span class="n">TypeTIME</span> <span class="o">=</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="sd">"""Type of the `TIME` attribute of parameters (how their values relate to the step</span>
+<span class="sd">size)."""</span>
+<span class="nb">type</span> <span class="n">TypeNUMERIC</span> <span class="o">=</span> <span class="nb">bool</span>
+<span class="sd">"""Type of the `NUMERIC` attribute of sequences (whether numerical integration</span>
+<span class="sd">algorithms handle them)."""</span>
+
+<span class="c1"># The following type aliases are broad placeholders for typing different aspects of</span>
+<span class="c1"># |Variable| subclasses, which different hooks of HydPy's Mypy plugin narrow:</span>
+<span class="nb">type</span> <span class="n">GeneralHook</span> <span class="o">=</span> <span class="n">Any</span>
+<span class="sd">"""Values of a variable (for example, its `value` or `series`).</span>
+
+<span class="sd">The actual type depends on the variable's dimensionality and type and can be narrowed</span>
+<span class="sd">by HydPy's Mypy plugin.</span>
+<span class="sd">"""</span>
+<span class="nb">type</span> <span class="n">ShapeHookGet</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<span class="sd">"""Shape of a variable, as returned by its `shape` property.</span>
+
+<span class="sd">The actual tuple length depends on the variable's dimensionality and can be narrowed</span>
+<span class="sd">by HydPy's Mypy plugin.</span>
+<span class="sd">"""</span>
+<span class="nb">type</span> <span class="n">ShapeHookSet</span> <span class="o">=</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+<span class="sd">"""Shape of a variable, as accepted by its `shape` property.</span>
+
+<span class="sd">The actual type depends on the variable's dimensionality and can be narrowed by</span>
+<span class="sd">HydPy's Mypy plugin.</span>
+<span class="sd">"""</span>
+<span class="nb">type</span> <span class="n">CallHook</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">ScalarInputFloat</span> <span class="o">|</span> <span class="n">VectorInputFloat</span> <span class="o">|</span> <span class="n">MatrixInputFloat</span> <span class="o">|</span> <span class="n">TensorInputFloat</span>
+<span class="p">)</span>
+<span class="sd">"""Values accepted when calling a variable.</span>
+
+<span class="sd">The actual types depend on the variable's dimensionality and type and can be narrowed</span>
+<span class="sd">by HydPy's Mypy plugin.</span>
+<span class="sd">"""</span>
+<span class="nb">type</span> <span class="n">TrimHook</span> <span class="o">=</span> <span class="n">CallHook</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="sd">"""Lower or upper boundary accepted by the `trim` method of a variable.</span>
+
+<span class="sd">The actual types depend on the variable's dimensionality and type and can be narrowed</span>
+<span class="sd">by HydPy's Mypy plugin.  |None| means using the default boundary, which usually stems</span>
+<span class="sd">from the variable's `SPAN` attribute but may depend on other variables.</span>
+<span class="sd">"""</span>
+<span class="nb">type</span> <span class="n">ArrayHook</span> <span class="o">=</span> <span class="n">NDArray</span><span class="p">[</span><span class="n">Any</span><span class="p">]</span>
+<span class="sd">"""Array returned by the `__array__` method of a variable.</span>
+
+<span class="sd">The actual type depends on the variable's dimensionality and type and can be narrowed</span>
+<span class="sd">by HydPy's Mypy plugin.</span>
+<span class="sd">"""</span>
+
+
+<div class="viewcode-block" id="SharableConfiguration">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.SharableConfiguration">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">SharableConfiguration</span><span class="p">(</span><span class="n">TypedDict</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Specification of the configuration data that main models can share with their</span>
+<span class="sd">    submodels."""</span>
+
+    <span class="n">landtype_constants</span><span class="p">:</span> <span class="n">parametertools</span><span class="o">.</span><span class="n">Constants</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">"""Land cover type-related constants."""</span>
+    <span class="n">soiltype_constants</span><span class="p">:</span> <span class="n">parametertools</span><span class="o">.</span><span class="n">Constants</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">"""Soil type-related constants."""</span>
+    <span class="n">landtype_refindices</span><span class="p">:</span> <span class="n">parametertools</span><span class="o">.</span><span class="n">NameParameter</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">"""Reference to a land cover type-related index parameter."""</span>
+    <span class="n">soiltype_refindices</span><span class="p">:</span> <span class="n">parametertools</span><span class="o">.</span><span class="n">NameParameter</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">"""Reference to a soil type-related index parameter."""</span>
+    <span class="n">refweights</span><span class="p">:</span> <span class="n">parametertools</span><span class="o">.</span><span class="n">Parameter</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="w">    </span><span class="sd">"""Reference to a weighting parameter (probably handling the size of some </span>
+<span class="sd">    computational subunits like the area of hydrological response units)."""</span></div>
+
+
+
+<span class="nb">type</span> <span class="n">DeployMode</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span>
+    <span class="s2">"newsim"</span><span class="p">,</span>
+    <span class="s2">"oldsim"</span><span class="p">,</span>
+    <span class="s2">"obs"</span><span class="p">,</span>
+    <span class="s2">"obs_newsim"</span><span class="p">,</span>
+    <span class="s2">"obs_oldsim"</span><span class="p">,</span>
+    <span class="s2">"oldsim_bi"</span><span class="p">,</span>
+    <span class="s2">"obs_bi"</span><span class="p">,</span>
+    <span class="s2">"obs_oldsim_bi"</span><span class="p">,</span>
+    <span class="s2">"newsim_update"</span><span class="p">,</span>
+    <span class="s2">"obs_newsim_update"</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="sd">"""Modes for deploying a node (see |Node.deploymode|)."""</span>
+
+<span class="nb">type</span> <span class="n">LineStyle</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="s2">"-."</span><span class="p">,</span> <span class="s2">":"</span><span class="p">,</span> <span class="s2">"solid"</span><span class="p">,</span> <span class="s2">"dashed"</span><span class="p">,</span> <span class="s2">"dashdot"</span><span class="p">,</span> <span class="s2">"dotted"</span><span class="p">]</span>
+<span class="sd">"""Line styles supported for plotting time series."""</span>
+<span class="nb">type</span> <span class="n">StepSize</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"daily"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">,</span> <span class="s2">"monthly"</span><span class="p">,</span> <span class="s2">"m"</span><span class="p">,</span> <span class="s2">"yearly"</span><span class="p">,</span> <span class="s2">"y"</span><span class="p">]</span>
+<span class="sd">"""Step sizes supported for aggregating time series before plotting."""</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CyParametersProtocol</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The protocol for the `parameters` attribute of Cython extension classes.</span>
+
+<span class="sd">    Class |Cythonizer| generates the actual, model-specific implementations</span>
+<span class="sd">    automatically.</span>
+<span class="sd">    """</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CySequencesProtocol</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The protocol for the `sequences` attribute of Cython extension classes.</span>
+
+<span class="sd">    Class |Cythonizer| generates the actual, model-specific implementations</span>
+<span class="sd">    automatically.</span>
+<span class="sd">    """</span>
+
+
+<div class="viewcode-block" id="CyModelProtocol">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.CyModelProtocol">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CyModelProtocol</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The protocol of Cython extension classes for defining efficient model</span>
+<span class="sd">    implementations.</span>
+
+<span class="sd">    Class |Cythonizer| generates the actual, model-specific implementations</span>
+<span class="sd">    automatically.</span>
+<span class="sd">    """</span>
+
+    <span class="n">idx_sim</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">parameters</span><span class="p">:</span> <span class="n">CyParametersProtocol</span>
+    <span class="n">sequences</span><span class="p">:</span> <span class="n">CySequencesProtocol</span></div>
+
+
+
+<div class="viewcode-block" id="CySubstepModelProtocol">
+<a class="viewcode-back" href="../../../typingtools.html#hydpy.core.typingtools.CySubstepModelProtocol">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CySubstepModelProtocol</span><span class="p">(</span><span class="n">CyModelProtocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The protocol of Cython extension classes for defining efficient model</span>
+<span class="sd">    implementations compatible with class |SubstepModel|.</span>
+
+<span class="sd">    Class |Cythonizer| generates the actual, model-specific implementations</span>
+<span class="sd">    automatically.</span>
+<span class="sd">    """</span>
+
+    <span class="n">timeleft</span><span class="p">:</span> <span class="nb">float</span>
+<span class="w">    </span><span class="sd">"""The time left within the current simulation step [s]."""</span></div>
+
+
+
+<span class="nb">type</span> <span class="n">SeriesFileType</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"npy"</span><span class="p">,</span> <span class="s2">"asc"</span><span class="p">,</span> <span class="s2">"nc"</span><span class="p">]</span>
+<span class="sd">"""File types supported for reading and writing time series (see</span>
+<span class="sd">|OptionPropertySeriesFileType|)."""</span>
+<span class="nb">type</span> <span class="n">SeriesAggregationType</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"none"</span><span class="p">,</span> <span class="s2">"mean"</span><span class="p">]</span>
+<span class="sd">"""Supported modes for aggregating time series (see</span>
+<span class="sd">|OptionPropertySeriesAggregation|)."""</span>
+<span class="nb">type</span> <span class="n">SeriesConventionType</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"model-specific"</span><span class="p">,</span> <span class="s2">"HydPy"</span><span class="p">]</span>
+<span class="sd">"""Supported naming conventions for reading input time series (see</span>
+<span class="sd">|OptionPropertySeriesConvention|)."""</span>
+<span class="nb">type</span> <span class="n">SimulationModeType</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">"historical"</span><span class="p">,</span> <span class="s2">"forecast"</span><span class="p">]</span>
+<span class="sd">"""Supported simulation modes (see |OptionPropertySimulationMode|)."""</span>
+
+<span class="n">l1</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+
+<span class="nb">type</span> <span class="n">MethodGroup</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span>
+    <span class="s2">"RECEIVER_METHODS"</span><span class="p">,</span>
+    <span class="s2">"INLET_METHODS"</span><span class="p">,</span>
+    <span class="s2">"OBSERVER_METHODS"</span><span class="p">,</span>
+    <span class="s2">"RUN_METHODS"</span><span class="p">,</span>
+    <span class="s2">"PART_ODE_METHODS"</span><span class="p">,</span>
+    <span class="s2">"FULL_ODE_METHODS"</span><span class="p">,</span>
+    <span class="s2">"POST_ODE_METHODS"</span><span class="p">,</span>
+    <span class="s2">"ADD_METHODS"</span><span class="p">,</span>
+    <span class="s2">"INTERFACE_METHODS"</span><span class="p">,</span>
+    <span class="s2">"OUTLET_METHODS"</span><span class="p">,</span>
+    <span class="s2">"SENDER_METHODS"</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="sd">"""Names of the method groups of models."""</span>
+
+<span class="nb">type</span> <span class="n">LinkInputOutputSequenceGroup</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span>
+    <span class="s2">"inlets"</span><span class="p">,</span> <span class="s2">"outlets"</span><span class="p">,</span> <span class="s2">"observers"</span><span class="p">,</span> <span class="s2">"receivers"</span><span class="p">,</span> <span class="s2">"senders"</span><span class="p">,</span> <span class="s2">"inputs"</span><span class="p">,</span> <span class="s2">"outputs"</span>
+<span class="p">]</span>
+<span class="sd">"""Names of all node groups of elements."""</span>
+
+<span class="nb">type</span> <span class="n">LinkInputSequenceGroup</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span>
+    <span class="s2">"inlets"</span><span class="p">,</span> <span class="s2">"outlets"</span><span class="p">,</span> <span class="s2">"observers"</span><span class="p">,</span> <span class="s2">"receivers"</span><span class="p">,</span> <span class="s2">"senders"</span><span class="p">,</span> <span class="s2">"inputs"</span>
+<span class="p">]</span>
+<span class="sd">"""Names of all node groups of elements except `outputs`."""</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"AbstractContextManager"</span><span class="p">,</span>
+    <span class="s2">"Any"</span><span class="p">,</span>
+    <span class="s2">"ArrayFloat"</span><span class="p">,</span>
+    <span class="s2">"ArrayFloatFlex"</span><span class="p">,</span>
+    <span class="s2">"ArrayHook"</span><span class="p">,</span>
+    <span class="s2">"assert_never"</span><span class="p">,</span>
+    <span class="s2">"Callable"</span><span class="p">,</span>
+    <span class="s2">"CallHook"</span><span class="p">,</span>
+    <span class="s2">"cast"</span><span class="p">,</span>
+    <span class="s2">"Concatenate"</span><span class="p">,</span>
+    <span class="s2">"ClassVar"</span><span class="p">,</span>
+    <span class="s2">"Collection"</span><span class="p">,</span>
+    <span class="s2">"Conditions"</span><span class="p">,</span>
+    <span class="s2">"ConditionsGroup"</span><span class="p">,</span>
+    <span class="s2">"ConditionsModel"</span><span class="p">,</span>
+    <span class="s2">"ConditionsSubmodel"</span><span class="p">,</span>
+    <span class="s2">"ConditionValue"</span><span class="p">,</span>
+    <span class="s2">"CyModelProtocol"</span><span class="p">,</span>
+    <span class="s2">"CySubstepModelProtocol"</span><span class="p">,</span>
+    <span class="s2">"DeployMode"</span><span class="p">,</span>
+    <span class="s2">"DTypeInputBool"</span><span class="p">,</span>
+    <span class="s2">"DTypeInputFloat"</span><span class="p">,</span>
+    <span class="s2">"DTypeInputInt"</span><span class="p">,</span>
+    <span class="s2">"FastAccessMatrix"</span><span class="p">,</span>
+    <span class="s2">"FastAccessTensor"</span><span class="p">,</span>
+    <span class="s2">"FastAccessVector"</span><span class="p">,</span>
+    <span class="s2">"Final"</span><span class="p">,</span>
+    <span class="s2">"Float"</span><span class="p">,</span>
+    <span class="s2">"GeneralHook"</span><span class="p">,</span>
+    <span class="s2">"Generator"</span><span class="p">,</span>
+    <span class="s2">"Generic"</span><span class="p">,</span>
+    <span class="s2">"get_type_hints"</span><span class="p">,</span>
+    <span class="s2">"Hashable"</span><span class="p">,</span>
+    <span class="s2">"Iterable"</span><span class="p">,</span>
+    <span class="s2">"Iterator"</span><span class="p">,</span>
+    <span class="s2">"LineStyle"</span><span class="p">,</span>
+    <span class="s2">"LinkInputOutputSequenceGroup"</span><span class="p">,</span>
+    <span class="s2">"LinkInputSequenceGroup"</span><span class="p">,</span>
+    <span class="s2">"Literal"</span><span class="p">,</span>
+    <span class="s2">"l1"</span><span class="p">,</span>
+    <span class="s2">"Mapping"</span><span class="p">,</span>
+    <span class="s2">"MatrixBool"</span><span class="p">,</span>
+    <span class="s2">"MatrixBytes"</span><span class="p">,</span>
+    <span class="s2">"MatrixFloat"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputBool"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputCompleteBool"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputCompleteFloat"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputCompleteInt"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputCompleteObject"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputFloat"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputInt"</span><span class="p">,</span>
+    <span class="s2">"MatrixInputObject"</span><span class="p">,</span>
+    <span class="s2">"MatrixInt"</span><span class="p">,</span>
+    <span class="s2">"MatrixObject"</span><span class="p">,</span>
+    <span class="s2">"MethodGroup"</span><span class="p">,</span>
+    <span class="s2">"MutableMapping"</span><span class="p">,</span>
+    <span class="s2">"Name"</span><span class="p">,</span>
+    <span class="s2">"NamedTuple"</span><span class="p">,</span>
+    <span class="s2">"NDArray"</span><span class="p">,</span>
+    <span class="s2">"NDArrayBool"</span><span class="p">,</span>
+    <span class="s2">"NDArrayFloat"</span><span class="p">,</span>
+    <span class="s2">"NDArrayInt"</span><span class="p">,</span>
+    <span class="s2">"NDArrayObject"</span><span class="p">,</span>
+    <span class="s2">"NestedFloat"</span><span class="p">,</span>
+    <span class="s2">"Never"</span><span class="p">,</span>
+    <span class="s2">"NewType"</span><span class="p">,</span>
+    <span class="s2">"NoReturn"</span><span class="p">,</span>
+    <span class="s2">"Optional"</span><span class="p">,</span>
+    <span class="s2">"overload"</span><span class="p">,</span>
+    <span class="s2">"P_"</span><span class="p">,</span>
+    <span class="s2">"ParamSpec"</span><span class="p">,</span>
+    <span class="s2">"Protocol"</span><span class="p">,</span>
+    <span class="s2">"ScalarInputBool"</span><span class="p">,</span>
+    <span class="s2">"ScalarInputFloat"</span><span class="p">,</span>
+    <span class="s2">"ScalarInputInt"</span><span class="p">,</span>
+    <span class="s2">"ShapeHookGet"</span><span class="p">,</span>
+    <span class="s2">"ShapeHookSet"</span><span class="p">,</span>
+    <span class="s2">"Self"</span><span class="p">,</span>
+    <span class="s2">"SeriesAggregationType"</span><span class="p">,</span>
+    <span class="s2">"SeriesConventionType"</span><span class="p">,</span>
+    <span class="s2">"SeriesFileType"</span><span class="p">,</span>
+    <span class="s2">"Sequence"</span><span class="p">,</span>
+    <span class="s2">"SharableConfiguration"</span><span class="p">,</span>
+    <span class="s2">"SimulationModeType"</span><span class="p">,</span>
+    <span class="s2">"Sized"</span><span class="p">,</span>
+    <span class="s2">"StepSize"</span><span class="p">,</span>
+    <span class="s2">"T_inv"</span><span class="p">,</span>
+    <span class="s2">"T_co"</span><span class="p">,</span>
+    <span class="s2">"T_contra"</span><span class="p">,</span>
+    <span class="s2">"T1"</span><span class="p">,</span>
+    <span class="s2">"T2"</span><span class="p">,</span>
+    <span class="s2">"T3"</span><span class="p">,</span>
+    <span class="s2">"TensorBool"</span><span class="p">,</span>
+    <span class="s2">"TensorFloat"</span><span class="p">,</span>
+    <span class="s2">"TensorInputBool"</span><span class="p">,</span>
+    <span class="s2">"TensorInputCompleteBool"</span><span class="p">,</span>
+    <span class="s2">"TensorInputCompleteFloat"</span><span class="p">,</span>
+    <span class="s2">"TensorInputCompleteInt"</span><span class="p">,</span>
+    <span class="s2">"TensorInputCompleteObject"</span><span class="p">,</span>
+    <span class="s2">"TensorInputFloat"</span><span class="p">,</span>
+    <span class="s2">"TensorInputInt"</span><span class="p">,</span>
+    <span class="s2">"TensorInputObject"</span><span class="p">,</span>
+    <span class="s2">"TensorInt"</span><span class="p">,</span>
+    <span class="s2">"TensorObject"</span><span class="p">,</span>
+    <span class="s2">"TextIO"</span><span class="p">,</span>
+    <span class="s2">"TM_co"</span><span class="p">,</span>
+    <span class="s2">"TOM_co"</span><span class="p">,</span>
+    <span class="s2">"TrimHook"</span><span class="p">,</span>
+    <span class="s2">"TypeINIT"</span><span class="p">,</span>
+    <span class="s2">"TypeNDIM"</span><span class="p">,</span>
+    <span class="s2">"TypeNUMERIC"</span><span class="p">,</span>
+    <span class="s2">"TypeSPAN"</span><span class="p">,</span>
+    <span class="s2">"TypeTIME"</span><span class="p">,</span>
+    <span class="s2">"TypeTYPE"</span><span class="p">,</span>
+    <span class="s2">"TypeVar"</span><span class="p">,</span>
+    <span class="s2">"TypedDict"</span><span class="p">,</span>
+    <span class="s2">"TYPE_CHECKING"</span><span class="p">,</span>
+    <span class="s2">"Union"</span><span class="p">,</span>
+    <span class="s2">"Unpack"</span><span class="p">,</span>
+    <span class="s2">"VectorBool"</span><span class="p">,</span>
+    <span class="s2">"VectorFloat"</span><span class="p">,</span>
+    <span class="s2">"VectorFloatFlex"</span><span class="p">,</span>
+    <span class="s2">"VectorInputBool"</span><span class="p">,</span>
+    <span class="s2">"VectorInputCompleteBool"</span><span class="p">,</span>
+    <span class="s2">"VectorInputCompleteFloat"</span><span class="p">,</span>
+    <span class="s2">"VectorInputCompleteInt"</span><span class="p">,</span>
+    <span class="s2">"VectorInputCompleteObject"</span><span class="p">,</span>
+    <span class="s2">"VectorInputFloat"</span><span class="p">,</span>
+    <span class="s2">"VectorInputInt"</span><span class="p">,</span>
+    <span class="s2">"VectorInputObject"</span><span class="p">,</span>
+    <span class="s2">"VectorInt"</span><span class="p">,</span>
+    <span class="s2">"VectorObject"</span><span class="p">,</span>
+<span class="p">]</span>
+</pre></div>
+
+            <div class="clearer"></div>
+          </div>
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="related" role="navigation" aria-label="related navigation">
+      <h3>Navigation</h3>
+      <ul>
+        <li class="right" style="margin-right: 10px">
+          <a href="../../../genindex.html" title="General Index"
+             >index</a></li>
+        <li class="right" >
+          <a href="../../../py-modindex.html" title="Python Module Index"
+             >modules</a> |</li>
+        <li class="nav-item nav-item-0"><a href="../../../index.html">HydPy 7.0dev0 documentation</a> &#187;</li>
+          <li class="nav-item nav-item-1"><a href="../../index.html" >Module code</a> &#187;</li>
+        <li class="nav-item nav-item-this"><a href="">hydpy.core.typingtools</a></li> 
+      </ul>
+    </div>
+    <div class="footer" role="contentinfo">
+    &#169; Copyright 2013-2026, HydPy Developers.
+      Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+    </div>
+  </body>
+</html>
